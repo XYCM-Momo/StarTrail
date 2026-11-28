@@ -148,8 +148,8 @@ public class StarTrailClient {
                             : m.getLabel();
                     mc.player.displayClientMessage(
                             net.minecraft.network.chat.Component.literal(
-                                    "\u00a7a[\u5bfc\u822a] \u5df2\u5230\u8fbe\u6807\u8bb0\u70b9\uff1a\u00a7f" + shown
-                                            + "\u00a7a\uff08\u5df2\u81ea\u52a8\u79fb\u9664\uff0c\u5269 " + this.navPointMarkerStore.size() + " \u4e2a\uff09"),
+                                    "\u00a7a[\u5bfc\u822a] \u5df2\u5230\u8fbe\uff1a\u00a7f" + shown
+                                            + "\u00a77\uff08\u8fd8\u6709 " + this.navPointMarkerStore.size() + " \u4e2a\u6807\u8bb0\uff09"),
                             false);
                 }
             }

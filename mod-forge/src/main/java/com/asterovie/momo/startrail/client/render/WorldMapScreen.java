@@ -1388,10 +1388,10 @@ public class WorldMapScreen extends Screen {
 
       if (nav.startNav((double)targetX, (double)targetZ)) {
          client.player.displayClientMessage(
-            Component.literal("\u00a7a[\u5bfc\u822a] \u5df2\u5f00\u59cb\u5bfc\u822a\u5230 (" + targetX + ", " + targetZ + ")\uff0c\u8bf7\u8ddf\u968f\u7ea2\u77f3\u7c92\u5b50"), false
+            Component.literal("\u00a7a[\u5bfc\u822a] \u524d\u5f80 (" + targetX + ", " + targetZ + ")\u00a77 \u00b7 \u8ddf\u968f\u7ea2\u8272\u5149\u70b9"), false
          );
       } else {
-         client.player.displayClientMessage(Component.literal("\u00a7c[\u5bfc\u822a] \u5bfc\u822a\u5931\u8d25\uff1a" + nav.getLastError()), false);
+         client.player.displayClientMessage(Component.literal("\u00a7c[\u5bfc\u822a] \u65e0\u6cd5\u5bfc\u822a\uff1a" + nav.getLastError()), false);
       }
    }
 

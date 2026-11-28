@@ -74,6 +74,10 @@ public final class NavPointMarkerStore {
    private static final double ARRIVE_HORIZONTAL = 3.0;
    private static final double ARRIVE_VERTICAL_EXPLICIT = 3.0;
    private static final double ARRIVE_VERTICAL_INFERRED = 6.0;
+   /** 调试日志节流（毫秒），避免每 tick 刷屏。 */
+   private static long lastDbgMs = 0L;
+   /** 到达判定调试日志开关（默认关；排查问题时改 true）。 */
+   private static final boolean DEBUG_ARRIVE = false;
 
    /** 添加一个标记点；同一位置（XZ 相同且标签相同）不重复添加。 */
    public synchronized void add(Marker marker) {
@@ -118,19 +122,30 @@ public final class NavPointMarkerStore {
          double dx = px - m.getX();
          double dz = pz - m.getZ();
          double horizSq = dx * dx + dz * dz;
-         if (horizSq >= ARRIVE_HORIZONTAL * ARRIVE_HORIZONTAL) {
-            continue;
-         }
+         double horiz = Math.sqrt(horizSq);
 
-         // 垂直判定：优先用标记自己的 Y；没指定时按地表推断。
-         // 但**地表推断在某些地形下不可靠**（悬空方块、洞穴顶层、室内隔层都会偏）。
-         // 所以这里放宽：只要水平进了 3 格，且垂直在容差内 **或** 玩家已经明显低于/接近该高度
-         // （例如标记在地表而玩家从下方走过），都算到达——避免「走到眼前却不消失」。
          double ty = m.hasY()
             ? m.getY()
             : (surfaceY != null ? surfaceY.applyAsDouble(m.getX(), m.getZ()) : py);
          double dy = Math.abs(py - ty);
          double verticalLimit = m.hasY() ? ARRIVE_VERTICAL_EXPLICIT : ARRIVE_VERTICAL_INFERRED;
+
+         // 调试日志（默认关闭）：排查「走到却不消失」时把 DEBUG_ARRIVE 改成 true。
+         // 之前定位这个问题就是靠它，改动时**保留**这段，别删。
+         if (DEBUG_ARRIVE) {
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastDbgMs >= 1000L) {
+               lastDbgMs = nowMs;
+               com.asterovie.momo.startrail.client.StarTrailMod.LOGGER.info(
+                  "[NavPoint-dbg] marker='{}' ({},{},{}) hasY={} player=({},{},{}) horiz={} dy={} limit={}",
+                  new Object[]{m.getLabel(), m.getX(), m.getY(), m.getZ(), m.hasY(),
+                     px, py, pz, String.format("%.2f", horiz), String.format("%.2f", dy), verticalLimit});
+            }
+         }
+
+         if (horizSq >= ARRIVE_HORIZONTAL * ARRIVE_HORIZONTAL) {
+            continue;
+         }
 
          if (dy <= verticalLimit) {
             it.remove();
@@ -138,8 +153,7 @@ public final class NavPointMarkerStore {
             continue;
          }
 
-         // 兜底：水平已经很近（1.5 格内）时不再苛求高度差——
-         // 玩家就在点位正下方/正上方一层，也应当视为到达。
+         // 兜底：水平已经很近（1.5 格内）时不再苛求高度差
          if (horizSq <= 1.5 * 1.5) {
             it.remove();
             removed.add(m);

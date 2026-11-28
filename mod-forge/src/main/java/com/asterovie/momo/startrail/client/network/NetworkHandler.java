@@ -452,7 +452,7 @@ public class NetworkHandler {
                 }
                 nav.stopNav();
                 client.player.displayClientMessage(
-                        Component.literal("\u00a7e[\u5bfc\u822a] \u670d\u52a1\u5668\u5df2\u6e05\u7a7a\u6240\u6709\u5bfc\u822a\u4e0e\u6807\u8bb0\u70b9"), false);
+                        Component.literal("\u00a7e[\u5bfc\u822a] \u5df2\u6e05\u7a7a\u6240\u6709\u5bfc\u822a\u548c\u6807\u8bb0"), false);
                 return;
             }
 
@@ -467,14 +467,14 @@ public class NetworkHandler {
                 markers.add(new NavPointMarkerStore.Marker(x, navY, z, navLabel, world));
                 String shown = navLabel.isEmpty() ? ("(" + fmt(x) + ", " + fmt(z) + ")") : navLabel;
                 client.player.displayClientMessage(
-                        Component.literal("\u00a7a[\u5bfc\u822a] \u5df2\u6807\u8bb0\u70b9\uff1a\u00a7f" + shown
-                                + "\u00a7a\uff08\u5171 " + markers.size() + " \u4e2a\uff09"), false);
+                        Component.literal("\u00a7a[\u5bfc\u822a] \u5df2\u6807\u8bb0\uff1a\u00a7f" + shown
+                                + "\u00a77\uff08\u5f53\u524d " + markers.size() + " \u4e2a\u6807\u8bb0\uff09"), false);
                 return;
             }
 
             if (stop || op == 0) {
                 nav.stopNav();
-                client.player.displayClientMessage(Component.literal("\u00a7e[\u5bfc\u822a] \u670d\u52a1\u5668\u5df2\u505c\u6b62\u4f60\u7684\u5bfc\u822a"), false);
+                client.player.displayClientMessage(Component.literal("\u00a7e[\u5bfc\u822a] \u5bfc\u822a\u5df2\u7ed3\u675f"), false);
                 return;
             }
 
@@ -482,12 +482,12 @@ public class NetworkHandler {
             boolean wantMarker = op != 4;
             if (nav.startNav(x, navY, z, navLabel, wantMarker)) {
                 String shown = navLabel.isEmpty() ? ("(" + fmt(x) + ", " + fmt(z) + ")") : navLabel;
-                String hint = wantMarker ? "\u00a7a\uff0c\u8bf7\u8ddf\u968f\u7ea2\u77f3\u7c92\u5b50" : "\u00a7a\uff0c\u8bf7\u8ddf\u968f\u7ea2\u77f3\u7c92\u5b50\u8def\u5f84";
+                String hint = wantMarker ? "\u00a77 \u00b7 \u8ddf\u968f\u7ea2\u8272\u5149\u70b9\u524d\u5f80" : "\u00a77 \u00b7 \u8ddf\u968f\u5730\u9762\u5149\u70b9\u524d\u5f80";
                 client.player.displayClientMessage(
-                        Component.literal("\u00a7a[\u5bfc\u822a] \u670d\u52a1\u5668\u5f00\u59cb\u5bfc\u822a\uff1a\u00a7f" + shown + hint), false);
+                        Component.literal("\u00a7a[\u5bfc\u822a] \u524d\u5f80\uff1a\u00a7f" + shown + hint), false);
             } else {
                 client.player.displayClientMessage(
-                        Component.literal("\u00a7c[\u5bfc\u822a] \u670d\u52a1\u5668\u4e0b\u53d1\u7684\u5bfc\u822a\u5931\u8d25\uff1a" + nav.getLastError()), false);
+                        Component.literal("\u00a7c[\u5bfc\u822a] \u65e0\u6cd5\u5bfc\u822a\uff1a" + nav.getLastError()), false);
             }
         });
     }

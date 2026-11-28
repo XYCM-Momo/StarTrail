@@ -408,7 +408,7 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
 
          this.plugin.getPacketSender().sendNavCommand(target, 0.0, 0.0, 0.0, "", true, false);
          // 成功回显只走控制台：被导航玩家自己会收到客户端那条「服务器已停止你的导航」
-         this.navFeedback(sender, "已让", target.getName(), "停止导航");
+         this.navFeedback(sender, "\u5df2\u8ba9", target.getName(), "\u505c\u6b62\u5bfc\u822a");
          return true;
       } else if (args.length < 4) {
          sender.sendMessage(this.msg("nav-usage"));
@@ -437,7 +437,7 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
          this.plugin.getPacketSender().sendNavCommand(target, x, y, z, label, false, hasY);
          String shown = label.isEmpty() ? coord.describe() : label;
          // 成功回显只走控制台：被导航玩家自己会收到客户端那条「服务器开始导航」
-         this.navFeedback(sender, "已向", target.getName(), "下发导航 " + shown);
+         this.navFeedback(sender, "\u5df2\u4e3a", target.getName(), "\u5f00\u59cb\u5bfc\u822a \u2192 " + shown);
          return true;
       }
    }
@@ -473,7 +473,7 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
       // mode = 4：只要路径、不要屏幕标点
       this.plugin.getPacketSender().sendNavCommand(target, coord.x, coord.y, coord.z, coord.label, false, coord.hasY, 4);
       String shown = coord.label.isEmpty() ? coord.describe() : coord.label;
-      this.navFeedback(sender, "已向", target.getName(), "下发路径导航（无标点） " + shown);
+      this.navFeedback(sender, "\u5df2\u4e3a", target.getName(), "\u5f00\u59cb\u5bfc\u822a\uff08\u4ec5\u8def\u5f84\uff09\u2192 " + shown);
       return true;
    }
 
@@ -508,7 +508,7 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
       // mode = 2：只创建标记点
       this.plugin.getPacketSender().sendNavCommand(target, coord.x, coord.y, coord.z, coord.label, false, coord.hasY, 2);
       String shown = coord.label.isEmpty() ? coord.describe() : coord.label;
-      this.navFeedback(sender, "已向", target.getName(), "创建标记点 " + shown);
+      this.navFeedback(sender, "\u5df2\u4e3a", target.getName(), "\u6807\u8bb0\u4f4d\u7f6e \u2192 " + shown);
       return true;
    }
 
@@ -536,7 +536,7 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
 
       // mode = 3：清空全部（标记点 + 正在进行的导航）
       this.plugin.getPacketSender().sendNavCommand(target, 0.0, 0.0, 0.0, "", true, false, 3);
-      this.navFeedback(sender, "已让", target.getName(), "清空全部导航与标记点");
+      this.navFeedback(sender, "\u5df2\u4e3a", target.getName(), "\u6e05\u7a7a\u5168\u90e8\u5bfc\u822a\u548c\u6807\u8bb0");
       return true;
    }
 

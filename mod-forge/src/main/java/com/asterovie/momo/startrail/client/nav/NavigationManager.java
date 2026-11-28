@@ -161,20 +161,20 @@ public class NavigationManager {
       boolean explicitY = !Double.isNaN(targetY);
       Minecraft client = Minecraft.getInstance();
       if (client.player == null || client.level == null) {
-         this.lastError = "\u5f53\u524d\u4e0d\u5728\u6e38\u620f\u4e2d";
+         this.lastError = "\u8bf7\u5148\u8fdb\u5165\u6e38\u620f\u4e16\u754c";
          return false;
       }
 
       this.waypointStore.reload();
       String world = ConfigManager.getInstance().getCurrentWorld();
       if (world == null) {
-         this.lastError = "\u5c1a\u672a\u8fde\u63a5\u670d\u52a1\u5668";
+         this.lastError = "\u8bf7\u5148\u8fde\u63a5\u670d\u52a1\u5668";
          return false;
       }
 
       List<Waypoint> wps = this.waypointStore.getForWorld(world);
       if (wps.isEmpty()) {
-         this.lastError = "\u5f53\u524d\u4e16\u754c\u6ca1\u6709\u70b9\u4f4d\uff08\u7f3a\u5c11 .minecraft/startrail/waypoints/ \u914d\u7f6e\uff09";
+         this.lastError = "\u8fd9\u4e2a\u4e16\u754c\u8fd8\u6ca1\u6709\u53ef\u7528\u7684\u8def\u5f84\u70b9\u4f4d";
          return false;
       }
 
@@ -194,7 +194,7 @@ public class NavigationManager {
          this.wps = new ArrayList<>();
          this.targetLabel = "";
          this.targetYExplicit = false;
-         this.lastError = "\u70b9\u4f4d\u4e4b\u95f4\u6ca1\u6709\u8fde\u901a\u8def\u5f84\uff08\u8bf7\u5148\u7528 /startrail waypoint link \u8fde\u901a\uff09";
+         this.lastError = "\u8fd9\u4e2a\u4f4d\u7f6e\u9644\u8fd1\u8fd8\u6ca1\u6709\u53ef\u8d70\u7684\u8def";
          return false;
       }
 
