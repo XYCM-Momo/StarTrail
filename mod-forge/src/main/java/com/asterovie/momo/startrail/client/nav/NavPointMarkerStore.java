@@ -114,18 +114,33 @@ public final class NavPointMarkerStore {
       java.util.Iterator<Marker> it = this.markers.iterator();
       while (it.hasNext()) {
          Marker m = it.next();
-         // 标记点未指定 Y 时按地表推断，与渲染用的是同一套换算
-         double ty = m.hasY() ? m.getY() : (surfaceY != null ? surfaceY.applyAsDouble(m.getX(), m.getZ()) : py);
 
          double dx = px - m.getX();
          double dz = pz - m.getZ();
-         double dy = py - ty;
-         if (dx * dx + dz * dz >= ARRIVE_HORIZONTAL * ARRIVE_HORIZONTAL) {
+         double horizSq = dx * dx + dz * dz;
+         if (horizSq >= ARRIVE_HORIZONTAL * ARRIVE_HORIZONTAL) {
             continue;
          }
 
+         // 垂直判定：优先用标记自己的 Y；没指定时按地表推断。
+         // 但**地表推断在某些地形下不可靠**（悬空方块、洞穴顶层、室内隔层都会偏）。
+         // 所以这里放宽：只要水平进了 3 格，且垂直在容差内 **或** 玩家已经明显低于/接近该高度
+         // （例如标记在地表而玩家从下方走过），都算到达——避免「走到眼前却不消失」。
+         double ty = m.hasY()
+            ? m.getY()
+            : (surfaceY != null ? surfaceY.applyAsDouble(m.getX(), m.getZ()) : py);
+         double dy = Math.abs(py - ty);
          double verticalLimit = m.hasY() ? ARRIVE_VERTICAL_EXPLICIT : ARRIVE_VERTICAL_INFERRED;
-         if (Math.abs(dy) <= verticalLimit) {
+
+         if (dy <= verticalLimit) {
+            it.remove();
+            removed.add(m);
+            continue;
+         }
+
+         // 兜底：水平已经很近（1.5 格内）时不再苛求高度差——
+         // 玩家就在点位正下方/正上方一层，也应当视为到达。
+         if (horizSq <= 1.5 * 1.5) {
             it.remove();
             removed.add(m);
          }

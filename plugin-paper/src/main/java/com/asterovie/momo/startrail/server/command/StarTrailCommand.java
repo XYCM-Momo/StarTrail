@@ -443,13 +443,38 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
    }
 
    /**
-    * {@code /startrail navpath <玩家> <x> <y> <z> [名称]} —— 发起导航。
+    * {@code /startrail navpath <玩家> <x> <y> <z> [名称]} —— 只铺路径，不显示屏幕标点。
     *
-    * <p>与 {@code /startrail nav} 完全等价，只是名字更明确「这是路径导航」。
-    * 保留 nav 是为了不破坏已有指令习惯。
+    * <p>与 {@code nav} 的区别：nav 既有地面粒子路径**也有**屏幕上的目标标点；
+    * navpath **只要路径**（mode = 4），屏幕上不画准星/贴边点。
     */
    private boolean handleNavPath(CommandSender sender, String[] args) {
-      return this.handleNav(sender, args);
+      if (!sender.hasPermission("startrail.command.nav")) {
+         sender.sendMessage(this.msg("nav-no-permission"));
+         return true;
+      }
+
+      if (args.length < 4) {
+         sender.sendMessage(this.msg("navpath-usage"));
+         return true;
+      }
+
+      Player target = Bukkit.getPlayerExact(args[1]);
+      if (target == null) {
+         sender.sendMessage(this.msg("nav-player-not-found", args[1]));
+         return true;
+      }
+
+      NavCoord coord = this.parseNavCoord(sender, args);
+      if (coord == null) {
+         return true;
+      }
+
+      // mode = 4：只要路径、不要屏幕标点
+      this.plugin.getPacketSender().sendNavCommand(target, coord.x, coord.y, coord.z, coord.label, false, coord.hasY, 4);
+      String shown = coord.label.isEmpty() ? coord.describe() : coord.label;
+      this.navFeedback(sender, "已向", target.getName(), "下发路径导航（无标点） " + shown);
+      return true;
    }
 
    /**

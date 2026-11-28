@@ -478,10 +478,13 @@ public class NetworkHandler {
                 return;
             }
 
-            if (nav.startNav(x, navY, z, navLabel)) {
+            // mode 4 = 只要路径、不要屏幕标点（navpath）；其余导航模式正常显示标点
+            boolean wantMarker = op != 4;
+            if (nav.startNav(x, navY, z, navLabel, wantMarker)) {
                 String shown = navLabel.isEmpty() ? ("(" + fmt(x) + ", " + fmt(z) + ")") : navLabel;
+                String hint = wantMarker ? "\u00a7a\uff0c\u8bf7\u8ddf\u968f\u7ea2\u77f3\u7c92\u5b50" : "\u00a7a\uff0c\u8bf7\u8ddf\u968f\u7ea2\u77f3\u7c92\u5b50\u8def\u5f84";
                 client.player.displayClientMessage(
-                        Component.literal("\u00a7a[\u5bfc\u822a] \u670d\u52a1\u5668\u5f00\u59cb\u5bfc\u822a\uff1a\u00a7f" + shown + "\u00a7a\uff0c\u8bf7\u8ddf\u968f\u7ea2\u77f3\u7c92\u5b50"), false);
+                        Component.literal("\u00a7a[\u5bfc\u822a] \u670d\u52a1\u5668\u5f00\u59cb\u5bfc\u822a\uff1a\u00a7f" + shown + hint), false);
             } else {
                 client.player.displayClientMessage(
                         Component.literal("\u00a7c[\u5bfc\u822a] \u670d\u52a1\u5668\u4e0b\u53d1\u7684\u5bfc\u822a\u5931\u8d25\uff1a" + nav.getLastError()), false);

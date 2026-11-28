@@ -5,6 +5,25 @@
 
 ---
 
+## [插件 1.0.9 / 模组 1.1.29] — 2026-11-29（**两端都要换 jar**）
+
+**navpath 改为「只铺路径、不显示屏幕标点」；标记点到达判定放宽。**
+
+1. **navpath 不再等同于 nav**（1.0.7 的错误做法）：
+   * `nav`     → 地面粒子路径 **+ 屏幕标点**（准星 / 贴边点）
+   * `navpath` → **只要地面粒子路径，不画任何屏幕标点**（新增 mode = 4）
+   * 实现：`NavigationManager` 增加 `showMarkerForThisNav` 运行时开关与
+     `startNav(..., boolean showMarker)` 重载；`NavMarkerOverlay` 先查这个开关，
+     再查全局 `config.nav.showMarker`（两者是「与」的关系）。
+2. **标记点到达判定放宽**：原来只按「水平 3 格 + 垂直 3/6 格」，
+   但**地表推断在某些地形并不可靠**（悬空方块、洞穴顶层、室内隔层都会偏），
+   会出现「走到眼前却不消失」。
+   现在增加兜底：**水平进入 1.5 格内即视为到达**，不再苛求高度差。
+3. **验证**：两端 `compileJava` 均 `BUILD SUCCESSFUL`。
+* **要不要换 jar**：**两端都要换**，客户端 `startrail-forge-1.1.29.jar`（需重启游戏）
+  ＋ 服务端 `StarTrail-Plugin-1.0.9.jar`（**需先关服**）。
+
+---
 ## [插件 1.0.8 / 模组 1.1.28] — 2026-11-29（**两端都要换 jar**）
 
 **补全 navpath/navpoint/navclear；标记点到达后自动删除。**

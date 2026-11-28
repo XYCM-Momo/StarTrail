@@ -44,6 +44,13 @@ public class NavigationManager {
     * true = 直接用 targetY，不再按地表推断——楼内/洞穴点位需要它。
     */
    private boolean targetYExplicit = false;
+   /**
+    * 本次导航是否显示屏幕标点。
+    *
+    * <p>``navpath`` 只要地面路径、不要屏幕标点，就把它设为 false；
+    * 与 ``config.nav.showMarker``（全局开关）是「与」的关系——全局关了照样不显示。
+    */
+   private boolean showMarkerForThisNav = true;
    /** 导航开始时的视角平滑转向器（只影响朝向，不影响寻路）。 */
    private final NavViewTurner viewTurner = new NavViewTurner();
    private final List<double[]> path = new ArrayList<>();
@@ -104,6 +111,11 @@ public class NavigationManager {
       return this.viewTurner;
    }
 
+   /** 本次导航是否应该显示屏幕标点（见 ``showMarkerForThisNav``）。 */
+   public boolean isShowMarkerForThisNav() {
+      return this.showMarkerForThisNav;
+   }
+
    public String getTargetLabel() {
       return this.targetLabel;
    }
@@ -135,6 +147,17 @@ public class NavigationManager {
     *                否则会按「该列最高方块」（屋顶）计算，终点跑到楼上。
     */
    public boolean startNav(double targetX, double targetY, double targetZ, String label) {
+      return this.startNav(targetX, targetY, targetZ, label, true);
+   }
+
+   /**
+    * 发起导航。
+    *
+    * @param showMarker 是否显示屏幕标点（地面粒子路径不受它影响）。
+    *                   ``navpath`` 传 false —— 只要路径、不要标点。
+    */
+   public boolean startNav(double targetX, double targetY, double targetZ, String label, boolean showMarker) {
+      this.showMarkerForThisNav = showMarker;
       boolean explicitY = !Double.isNaN(targetY);
       Minecraft client = Minecraft.getInstance();
       if (client.player == null || client.level == null) {

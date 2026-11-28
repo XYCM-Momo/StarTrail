@@ -58,6 +58,11 @@ public final class NavMarkerOverlay {
          return;
       }
 
+      // 本次导航是否要屏幕标点：navpath 只要路径、不要标点，会把它设为 false
+      if (!nav.isShowMarkerForThisNav()) {
+         return;
+      }
+
       int screenW = client.getWindow().getGuiScaledWidth();
       int screenH = client.getWindow().getGuiScaledHeight();
       if (screenW <= 0 || screenH <= 0) {
