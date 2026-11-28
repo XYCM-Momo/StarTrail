@@ -870,6 +870,9 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
             // 第二个参数：在线玩家名，或 stop
             completions.add("stop");
             this.plugin.getServer().getOnlinePlayers().forEach(p -> completions.add(p.getName()));
+         } else if (subCommand.equals("navpath") || subCommand.equals("navpoint") || subCommand.equals("navclear")) {
+            // 这三个都是 <玩家> 开头，补全在线玩家
+            this.plugin.getServer().getOnlinePlayers().forEach(p -> completions.add(p.getName()));
          } else if (subCommand.equals("list")) {
             this.plugin.getServer().getWorlds().forEach(world -> completions.add(world.getName()));
          } else if (subCommand.equals("info")) {

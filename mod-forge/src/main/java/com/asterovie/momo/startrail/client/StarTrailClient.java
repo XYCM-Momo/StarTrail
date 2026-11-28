@@ -133,6 +133,27 @@ public class StarTrailClient {
         if (this.navigationManager != null) {
             this.navigationManager.tick();
         }
+        // 到达标记点后自动删除：与导航一致，走到点位附近就把该标记点清掉
+        if (this.navPointMarkerStore != null && this.navPointMarkerStore.size() > 0) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                NavigationManager nav = this.navigationManager;
+                java.util.List<com.asterovie.momo.startrail.client.nav.NavPointMarkerStore.Marker> arrived =
+                        this.navPointMarkerStore.removeArrived(
+                                mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                                (mx, mz) -> nav != null ? nav.resolveSurfaceY(mx, mz) : mc.player.getY());
+                for (com.asterovie.momo.startrail.client.nav.NavPointMarkerStore.Marker m : arrived) {
+                    String shown = m.getLabel().isEmpty()
+                            ? ("(" + (long) m.getX() + ", " + (long) m.getZ() + ")")
+                            : m.getLabel();
+                    mc.player.displayClientMessage(
+                            net.minecraft.network.chat.Component.literal(
+                                    "\u00a7a[\u5bfc\u822a] \u5df2\u5230\u8fbe\u6807\u8bb0\u70b9\uff1a\u00a7f" + shown
+                                            + "\u00a7a\uff08\u5df2\u81ea\u52a8\u79fb\u9664\uff0c\u5269 " + this.navPointMarkerStore.size() + " \u4e2a\uff09"),
+                            false);
+                }
+            }
+        }
     }
 
     /** HUD 层：导航目标的屏幕标点（地面粒子由 NavigationManager 自己画）。 */

@@ -67,6 +67,14 @@ public final class NavPointMarkerStore {
 
    private final List<Marker> markers = new ArrayList<>();
 
+   /**
+    * 到达判定阈值，与 {@link NavigationManager} 保持一致：
+    * 水平 3 格内；垂直方向按是否指定 Y 分别取 3 / 6 格。
+    */
+   private static final double ARRIVE_HORIZONTAL = 3.0;
+   private static final double ARRIVE_VERTICAL_EXPLICIT = 3.0;
+   private static final double ARRIVE_VERTICAL_INFERRED = 6.0;
+
    /** 添加一个标记点；同一位置（XZ 相同且标签相同）不重复添加。 */
    public synchronized void add(Marker marker) {
       if (marker == null) {
@@ -87,6 +95,43 @@ public final class NavPointMarkerStore {
    /** 清空全部标记点。 */
    public synchronized void clear() {
       this.markers.clear();
+   }
+
+   /**
+    * 移除玩家已经到达的标记点，返回被移除的那些（用于提示）。
+    *
+    * @param px      玩家 X
+    * @param py      玩家 Y
+    * @param pz      玩家 Z
+    * @param surfaceY 用于把「未指定 Y 的标记」换算成实际高度（通常传 NavigationManager.resolveSurfaceY）
+    */
+   public synchronized List<Marker> removeArrived(double px, double py, double pz, java.util.function.ToDoubleBiFunction<Double, Double> surfaceY) {
+      if (this.markers.isEmpty()) {
+         return Collections.emptyList();
+      }
+
+      List<Marker> removed = new ArrayList<>();
+      java.util.Iterator<Marker> it = this.markers.iterator();
+      while (it.hasNext()) {
+         Marker m = it.next();
+         // 标记点未指定 Y 时按地表推断，与渲染用的是同一套换算
+         double ty = m.hasY() ? m.getY() : (surfaceY != null ? surfaceY.applyAsDouble(m.getX(), m.getZ()) : py);
+
+         double dx = px - m.getX();
+         double dz = pz - m.getZ();
+         double dy = py - ty;
+         if (dx * dx + dz * dz >= ARRIVE_HORIZONTAL * ARRIVE_HORIZONTAL) {
+            continue;
+         }
+
+         double verticalLimit = m.hasY() ? ARRIVE_VERTICAL_EXPLICIT : ARRIVE_VERTICAL_INFERRED;
+         if (Math.abs(dy) <= verticalLimit) {
+            it.remove();
+            removed.add(m);
+         }
+      }
+
+      return removed;
    }
 
    public synchronized int size() {
