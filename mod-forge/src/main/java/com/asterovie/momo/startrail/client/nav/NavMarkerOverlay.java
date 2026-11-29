@@ -82,7 +82,7 @@ public final class NavMarkerOverlay {
       if (projected != null) {
          drawOnScreenMarker(ctx, client.font, (float)projected[0], (float)projected[1], distance, targetLabel);
       } else {
-         drawOffScreenMarker(ctx, client.font, client, nav.getTargetX(), nav.getTargetZ(), screenW, screenH, distance, targetLabel);
+         drawOffScreenMarker(ctx, client.font, client, nav.getTargetX(), nav.getTargetY(), nav.getTargetZ(), screenW, screenH, distance, targetLabel);
       }
    }
 
@@ -140,7 +140,7 @@ public final class NavMarkerOverlay {
          if (projected != null) {
             drawOnScreenMarker(ctx, client.font, (float)projected[0], (float)projected[1], distance, marker.getLabel());
          } else {
-            drawOffScreenMarker(ctx, client.font, client, marker.getX(), marker.getZ(), screenW, screenH, distance, marker.getLabel());
+            drawOffScreenMarker(ctx, client.font, client, marker.getX(), ty, marker.getZ(), screenW, screenH, distance, marker.getLabel());
          }
       }
    }
@@ -242,34 +242,76 @@ public final class NavMarkerOverlay {
     * 那样目标在身后时方向会反。
     */
    private static void drawOffScreenMarker(
-      GuiGraphics ctx, Font font, Minecraft client, double tx, double tz, int screenW, int screenH, double distance, String targetLabel
+      GuiGraphics ctx, Font font, Minecraft client, double tx, double ty, double tz, int screenW, int screenH, double distance, String targetLabel
    ) {
-      double px = client.player != null ? client.player.getX() : 0.0;
-      double pz = client.player != null ? client.player.getZ() : 0.0;
-      // 直接用与 projectToScreen 同源的 right / forward 求「目标相对屏幕上方」的角度，
-      // 不再单独推 atan2(bearing ± yaw) —— 那套和投影各写一套三角函数，改一处漏一处就会左右打架。
-      //   h = 目标方向 · right   （屏幕横向分量，正为右）
-      //   d = 目标方向 · forward （纵深分量，正为前）
-      //   rel = atan2(h, d)：0 = 正前（贴在上边中间），+90° = 正右，±180° = 正后，-90° = 正左
-      float yaw = client.gameRenderer.getMainCamera().getYRot();
-      double yawRad = Math.toRadians((double)yaw);
-      double hx = tx - px;
-      double hz = tz - pz;
-      double fwdX = -Math.sin(yawRad);
-      double fwdZ = Math.cos(yawRad);
-      double rightX = -Math.cos(yawRad);
-      double rightZ = -Math.sin(yawRad);
-      double rel = Math.atan2(hx * rightX + hz * rightZ, hx * fwdX + hz * fwdZ);
+      var camera = client.gameRenderer.getMainCamera();
+      double dx = tx - camera.getPosition().x;
+      double dy = ty - camera.getPosition().y;
+      double dz = tz - camera.getPosition().z;
 
-      // 屏幕椭圆上的落点：rel=0（正前）落在正上方，顺时针沿边缘走
+      // 用与 projectToScreen **完全相同**的三维基向量（含 pitch），再按透视做「方向」投影。
+      // 之前这里只算了水平分量（忽略 Y），所以目标在正下方时 rel≈0、标记被错误地顶到屏幕正上方；
+      // 抬头后目标仍算在同一水平方向、标记纹丝不动——正是使用者反馈的现象。
+      float yaw = camera.getYRot();
+      float pitch = camera.getXRot();
+      double yawRad = Math.toRadians((double)yaw);
+      double pitchRad = Math.toRadians((double)pitch);
+      double sinYaw = Math.sin(yawRad);
+      double cosYaw = Math.cos(yawRad);
+      double sinPitch = Math.sin(pitchRad);
+      double cosPitch = Math.cos(pitchRad);
+
+      double fx = -sinYaw * cosPitch;
+      double fy = -sinPitch;
+      double fz = cosYaw * cosPitch;
+      // right = (-cos(yaw), 0, -sin(yaw))，与 projectToScreen 完全一致
+      double rx = -cosYaw;
+      double ry = 0.0;
+      double rz = -sinYaw;
+      // up = right × forward
+      double ux = ry * fz - rz * fy;
+      double uy = rz * fx - rx * fz;
+      double uz = rx * fy - ry * fx;
+
+      double depth = dx * fx + dy * fy + dz * fz;
+      double horiz = dx * rx + dz * rz;
+      double vert = dx * ux + dy * uy + dz * uz;
+
+      // 目标在正后方附近时 depth≈0，horiz/vert 会爆掉；用绝对值的下限兜住，
+      // 但**不能因为 depth 为负就翻转方向** —— 抬头看天时，脚下的目标会落到相机背后
+      // （depth<0），此时 vert 仍然是「下」，把它翻过来就会跑到屏幕上方去（使用者反馈的就是这个）。
+      // 所以这里只取 |depth| 做缩放，方向始终由 horiz / vert 自己决定。
+      double safeDepth = Math.max(Math.abs(depth), 0.5);
+
+      double tanHalf = Math.tan(Math.toRadians((double)((Integer)client.options.fov().get()).intValue()) / 2.0);
+      if (tanHalf <= 1.0E-6) {
+         tanHalf = Math.tan(Math.toRadians(70.0) / 2.0);
+      }
+
+      // 归一化到「屏幕半宽/半高」的坐标系：|nx|、|ny| 谁先到 1 就贴哪条边
+      double nx = horiz / safeDepth / tanHalf / ((double)screenW / (double)screenH);
+      double ny = -vert / safeDepth / tanHalf;
+
       double cx = (double)screenW / 2.0;
       double cy = (double)screenH / 2.0;
       double radiusX = Math.max(1.0, cx - (double)EDGE_MARGIN);
       double radiusY = Math.max(1.0, cy - (double)EDGE_MARGIN);
-      double nx = Math.sin(rel);
-      double ny = -Math.cos(rel);
-      double ex = cx + nx * radiusX;
-      double ey = cy + ny * radiusY;
+
+      double ex;
+      double ey;
+      double scale = Math.max(Math.abs(nx) / 1.0, Math.abs(ny) / 1.0);
+      if (scale <= 1.0E-6) {
+         // 方向退化（正好在相机轴上）：贴上方，至少还能看见
+         ex = cx;
+         ey = cy - radiusY;
+      } else {
+         // 沿同一方向推到边界框上，保持角度不变
+         ex = cx + nx / scale * radiusX;
+         ey = cy + ny / scale * radiusY;
+         ex = Mth.clamp(ex, (double)EDGE_MARGIN, (double)screenW - (double)EDGE_MARGIN);
+         ey = Mth.clamp(ey, (double)EDGE_MARGIN, (double)screenH - (double)EDGE_MARGIN);
+      }
+
       int ix = Mth.floor(ex);
       int iy = Mth.floor(ey);
 
