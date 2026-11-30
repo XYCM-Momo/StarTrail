@@ -12,7 +12,20 @@ import javax.crypto.spec.SecretKeySpec;
 
 public final class ImageCrypto {
    private static final byte[] MAGIC = new byte[]{77, 77, 65, 80};
-   private static final int VERSION = 1;
+   /** 旧格式：明文文件名 + IV + 纯图片密文。 */
+   private static final int VERSION_LEGACY = 1;
+   /**
+    * 新格式：在**加密内容里**多一段元数据（坐标绑定），图片字节跟在它后面。
+    *
+    * <pre>
+    * 明 文：「MMAP」+ 版本(1)=2 + 名字长度(2) + 名字 + IV(16)
+    * 密 文：元数据长度(4) + 元数据(UTF-8) + 图片字节
+    * 元数据：key=value 换行分隔，目前支持 minX/minZ/maxX/maxZ/world/key
+    * </pre>
+    *
+    * 坐标随图片一起加密，外部看不到；老文件（版本 1）仍能正常解密。
+    */
+   private static final int VERSION_BOUND = 2;
    private static final int IV_LEN = 16;
    private static final byte[] PNG_MAGIC = new byte[]{-119, 80, 78, 71, 13, 10, 26, 10};
    private static final byte[] JPEG_MAGIC = new byte[]{-1, -40, -1};
@@ -39,26 +52,57 @@ public final class ImageCrypto {
    }
 
    public static byte[] encrypt(byte[] pngBytes, String originalFileName) {
+      return encrypt(pngBytes, originalFileName, null);
+   }
+
+   /**
+    * 加密图片，并把坐标绑定信息**一起加密**进文件里。
+    *
+    * @param pngBytes         原始图片字节
+    * @param originalFileName 原文件名（明文头部，用于识别）
+    * @param meta             坐标绑定信息；传 null 则退化为旧格式（版本 1）
+    */
+   public static byte[] encrypt(byte[] pngBytes, String originalFileName, ImageBoundMeta meta) {
       try {
          byte[] iv = new byte[16];
          RANDOM.nextBytes(iv);
          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
          cipher.init(1, deriveKey(), new IvParameterSpec(iv));
-         byte[] encrypted = cipher.doFinal(pngBytes);
+
+         byte[] payload;
+         int version;
+         if (meta != null && !meta.isEmpty()) {
+            // 密文内容 = [元数据长度(4)][元数据][图片字节]
+            byte[] metaBytes = meta.toBytes();
+            ByteArrayOutputStream body = new ByteArrayOutputStream(metaBytes.length + pngBytes.length + 4);
+            body.write(metaBytes.length >>> 24 & 0xFF);
+            body.write(metaBytes.length >>> 16 & 0xFF);
+            body.write(metaBytes.length >>> 8 & 0xFF);
+            body.write(metaBytes.length & 0xFF);
+            body.write(metaBytes);
+            body.write(pngBytes);
+            payload = body.toByteArray();
+            version = VERSION_BOUND;
+         } else {
+            payload = pngBytes;
+            version = VERSION_LEGACY;
+         }
+
+         byte[] encrypted = cipher.doFinal(payload);
          byte[] nameBytes = originalFileName.getBytes(StandardCharsets.UTF_8);
          if (nameBytes.length > 65535) {
             throw new IllegalArgumentException("\u6587\u4ef6\u540d\u8fc7\u957f: " + originalFileName);
-         } else {
-            ByteArrayOutputStream out = new ByteArrayOutputStream(encrypted.length + 32);
-            out.write(MAGIC);
-            out.write(1);
-            out.write(nameBytes.length >> 8 & 0xFF);
-            out.write(nameBytes.length & 0xFF);
-            out.write(nameBytes);
-            out.write(iv);
-            out.write(encrypted);
-            return out.toByteArray();
          }
+
+         ByteArrayOutputStream out = new ByteArrayOutputStream(encrypted.length + 32);
+         out.write(MAGIC);
+         out.write(version);
+         out.write(nameBytes.length >> 8 & 0xFF);
+         out.write(nameBytes.length & 0xFF);
+         out.write(nameBytes);
+         out.write(iv);
+         out.write(encrypted);
+         return out.toByteArray();
       } catch (IllegalArgumentException var7) {
          throw var7;
       } catch (Exception var8) {
@@ -81,30 +125,76 @@ public final class ImageCrypto {
    }
 
    public static byte[] decrypt(byte[] fileBytes) {
+      return decryptFull(fileBytes, null);
+   }
+
+   /**
+    * 解密文件。
+    *
+    * @param fileBytes 整个文件字节
+    * @param metaOut   非 null 时，若文件是「带坐标绑定」的新格式，会把元数据写进去
+    * @return 纯图片字节；失败返回 null
+    */
+   public static byte[] decryptFull(byte[] fileBytes, ImageBoundMeta[] metaOut) {
       try {
          if (fileBytes.length < MAGIC.length + 1 + 2 + 16 + 16) {
             return null;
-         } else if (fileBytes[MAGIC.length] != 1) {
-            return null;
-         } else {
-            int nameLen = (fileBytes[MAGIC.length + 1] & 255) << 8 | fileBytes[MAGIC.length + 2] & 255;
-            int offset = MAGIC.length + 1 + 2;
-            if (offset + nameLen + 16 > fileBytes.length) {
-               return null;
-            } else {
-               offset += nameLen;
-               byte[] iv = Arrays.copyOfRange(fileBytes, offset, offset + 16);
-               offset += 16;
-               byte[] encrypted = Arrays.copyOfRange(fileBytes, offset, fileBytes.length);
-               Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-               cipher.init(2, deriveKey(), new IvParameterSpec(iv));
-               byte[] plain = cipher.doFinal(encrypted);
-               return !isImage(plain) ? null : plain;
-            }
          }
+
+         int version = fileBytes[MAGIC.length] & 0xFF;
+         if (version != VERSION_LEGACY && version != VERSION_BOUND) {
+            return null;
+         }
+
+         int nameLen = (fileBytes[MAGIC.length + 1] & 255) << 8 | fileBytes[MAGIC.length + 2] & 255;
+         int offset = MAGIC.length + 1 + 2;
+         if (offset + nameLen + 16 > fileBytes.length) {
+            return null;
+         }
+
+         offset += nameLen;
+         byte[] iv = Arrays.copyOfRange(fileBytes, offset, offset + 16);
+         offset += 16;
+         byte[] encrypted = Arrays.copyOfRange(fileBytes, offset, fileBytes.length);
+         Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+         cipher.init(2, deriveKey(), new IvParameterSpec(iv));
+         byte[] plain = cipher.doFinal(encrypted);
+
+         if (version == VERSION_BOUND) {
+            // 密文 = [元数据长度(4)][元数据][图片字节]
+            if (plain.length < 4) {
+               return null;
+            }
+
+            int metaLen = (plain[0] & 0xFF) << 24 | (plain[1] & 0xFF) << 16 | (plain[2] & 0xFF) << 8 | (plain[3] & 0xFF);
+            if (metaLen < 0 || 4 + metaLen > plain.length) {
+               return null;
+            }
+
+            byte[] metaBytes = Arrays.copyOfRange(plain, 4, 4 + metaLen);
+            byte[] image = Arrays.copyOfRange(plain, 4 + metaLen, plain.length);
+            if (metaOut != null && metaOut.length > 0) {
+               metaOut[0] = ImageBoundMeta.fromBytes(metaBytes);
+            }
+
+            return isImage(image) ? image : null;
+         }
+
+         return !isImage(plain) ? null : plain;
       } catch (Exception var7) {
          return null;
       }
+   }
+
+   /** 读取文件里记录的坐标绑定；非加密文件或没有绑定信息时返回 null。 */
+   public static ImageBoundMeta readBoundMeta(byte[] fileBytes) {
+      if (!isEncrypted(fileBytes)) {
+         return null;
+      }
+
+      ImageBoundMeta[] holder = new ImageBoundMeta[1];
+      byte[] image = decryptFull(fileBytes, holder);
+      return image == null ? null : holder[0];
    }
 
    private static boolean isImage(byte[] data) {

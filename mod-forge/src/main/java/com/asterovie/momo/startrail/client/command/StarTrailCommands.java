@@ -30,7 +30,25 @@ public final class StarTrailCommands {
                                     .then(Commands.literal("delete")
                                             .executes(ctx -> EncryptCommand.encrypt(ctx.getSource(), true)))
                                     .then(Commands.literal("help")
-                                            .executes(ctx -> EncryptCommand.help(ctx.getSource()))))
+                                            .executes(ctx -> EncryptCommand.help(ctx.getSource())))
+                                    .then(Commands.literal("bound")
+                                            .then(Commands.argument("minX", DoubleArgumentType.doubleArg())
+                                                .then(Commands.argument("minZ", DoubleArgumentType.doubleArg())
+                                                    .then(Commands.argument("maxX", DoubleArgumentType.doubleArg())
+                                                        .then(Commands.argument("maxZ", DoubleArgumentType.doubleArg())
+                                                            .executes(ctx -> EncryptCommand.encryptBound(ctx.getSource(),
+                                                                DoubleArgumentType.getDouble(ctx, "minX"),
+                                                                DoubleArgumentType.getDouble(ctx, "minZ"),
+                                                                DoubleArgumentType.getDouble(ctx, "maxX"),
+                                                                DoubleArgumentType.getDouble(ctx, "maxZ"),
+                                                                false))
+                                                            .then(Commands.literal("delete")
+                                                                .executes(ctx -> EncryptCommand.encryptBound(ctx.getSource(),
+                                                                    DoubleArgumentType.getDouble(ctx, "minX"),
+                                                                    DoubleArgumentType.getDouble(ctx, "minZ"),
+                                                                    DoubleArgumentType.getDouble(ctx, "maxX"),
+                                                                    DoubleArgumentType.getDouble(ctx, "maxZ"),
+                                                                    true)))))))))
                             .then(Commands.literal("nav")
                                     .then(Commands.literal("help")
                                             .executes(ctx -> NavCommand.help(ctx.getSource())))

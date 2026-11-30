@@ -1,0 +1,1894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>星轨 StarTrail · 区域与传送点编辑器</title>
+<style>
+  :root {
+    --bg: #15171c;
+    --panel: #1d2027;
+    --panel2: #232731;
+    --border: #323844;
+    --text: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #4ea1ff;
+    --accent2: #ffd34d;
+    --danger: #ff5d5d;
+    --ok: #4ecb71;
+    --warn: #ffb020;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    font-size: 14px;
+  }
+  header {
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
+    overflow-x: auto; scrollbar-width: thin; flex-shrink: 0;
+  }
+  header h1 { font-size: 15px; margin: 0 10px 0 0; white-space: nowrap; }
+  header .btn { white-space: nowrap; flex-shrink: 0; padding: 5px 9px; font-size: 12px; }
+  .btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 13px;
+    transition: background .15s, border-color .15s;
+    user-select: none;
+  }
+  .btn:hover { background: #2b303c; border-color: var(--accent); }
+  .btn.primary { background: #2b5da8; border-color: #3b78cc; }
+  .btn.primary:hover { background: #3368b8; }
+  .btn.danger { background: #5c2b2b; border-color: #8c3b3b; }
+  .btn.danger:hover { background: #6e3434; }
+  .btn.active { background: #2b5da8; border-color: var(--accent); }
+  .spacer { flex: 1; }
+  .indicator { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+  main { flex: 1; display: flex; min-height: 0; }
+
+  #canvas-wrap {
+    flex: 1; position: relative; overflow: hidden;
+    background:
+      linear-gradient(45deg, #1a1d23 25%, transparent 25%) -10px 0/20px 20px,
+      linear-gradient(-45deg, #1a1d23 25%, transparent 25%) -10px 0/20px 20px,
+      linear-gradient(45deg, transparent 75%, #1a1d23 75%) 0 0/20px 20px,
+      linear-gradient(-45deg, transparent 75%, #1a1d23 75%) 0 0/20px 20px,
+      #16181d;
+    cursor: grab;
+  }
+  #canvas-wrap.dragging { cursor: grabbing; }
+  #map-canvas { display: block; width: 100%; height: 100%; }
+
+  #empty-hint {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 10px; color: var(--muted); pointer-events: none;
+    font-size: 13px; text-align: center;
+  }
+  #empty-hint b { color: var(--text); font-size: 15px; }
+
+  #sidebar {
+    width: 320px; flex-shrink: 0; background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto;
+  }
+  .side-section { border-bottom: 1px solid var(--border); padding: 10px 12px; }
+  .side-section h2 {
+    font-size: 12px; margin: 0 0 8px; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .field input[type=text], .field input[type=number], .field select, .field textarea {
+    width: 100%; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 5px; color: var(--text); padding: 6px 8px; font-size: 13px;
+    font-family: inherit;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none; border-color: var(--accent);
+  }
+  .field-row { display: flex; gap: 8px; }
+  .field-row .field { flex: 1; margin-bottom: 8px; }
+
+  .list-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px; border-radius: 5px; cursor: pointer;
+    border: 1px solid transparent; font-size: 13px;
+  }
+  .list-item:hover { background: var(--panel2); }
+  .list-item.sel { background: #2b5da8; border-color: var(--accent); }
+  .list-item .swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .list-item .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list-item .tag { font-size: 10px; color: var(--muted); }
+  .list-item.sel .tag { color: #cfe3ff; }
+
+  #statusbar {
+    display: flex; align-items: center; gap: 14px; flex-shrink: 0;
+    padding: 5px 12px; background: var(--panel); border-top: 1px solid var(--border);
+    font-size: 11px; color: var(--muted);
+  }
+  #statusbar .k { color: var(--text); }
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .src-line { font-size: 10px; color: var(--muted); opacity: .8; margin: -4px 0 6px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src-line:empty { display: none; }
+  .badge {
+    display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px;
+    background: var(--panel2); border: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>星轨 · 区域与传送点编辑器</h1>
+  <button class="btn" id="btn-open">📂 打开配置</button>
+  <button class="btn" id="btn-import-image">🖼 导入地图</button>
+  <span class="indicator" id="file-indicator" style="display:none">
+    📄 <span id="file-name-show">—</span>
+  </span>
+  <button class="btn" id="btn-restore" style="display:none">🔁 重新打开上次文件</button>
+  <button class="btn" id="btn-demo">载入示例数据</button>
+  <button class="btn" id="btn-add-rect">＋ 矩形区域</button>
+  <button class="btn" id="btn-add-poly">＋ 多边形区域</button>
+  <button class="btn" id="btn-add-warp">＋ 传送点</button>
+  <div class="spacer"></div>
+  <button class="btn" id="btn-fit">适应窗口</button>
+  <button class="btn" id="btn-save-as">💾 另存为</button>
+  <button class="btn primary" id="btn-export">⬇ 导出 YAML</button>
+</header>
+
+<main>
+  <div id="canvas-wrap">
+    <canvas id="map-canvas"></canvas>
+    <div id="empty-hint">
+      <b>还没有数据</b>
+      <div>点左上角「载入示例数据」看看效果，或直接添加区域 / 传送点</div>
+    </div>
+  </div>
+
+  <aside id="sidebar">
+    <div class="side-section">
+      <h2>地图底图 <span id="bg-state" class="badge">未导入</span></h2>
+      <div id="bg-panel">
+        <div class="hint">点顶部「🖼 导入地图」，支持 PNG/JPG/WebP 与加密的 .startrail。</div>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h2>区域 <span id="region-count" class="badge">0</span>
+        <button class="btn" id="btn-clear-regions" style="float:right;padding:1px 7px;font-size:10px">清空</button>
+      </h2>
+      <div class="src-line" id="region-src"></div>
+      <div id="region-list"></div>
+    </div>
+
+    <div class="side-section">
+      <h2>传送点 <span id="warp-count" class="badge">0</span>
+        <button class="btn" id="btn-clear-warps" style="float:right;padding:1px 7px;font-size:10px">清空</button>
+      </h2>
+      <div class="src-line" id="warp-src"></div>
+      <div id="warp-list"></div>
+    </div>
+
+    <div class="side-section" id="editor-panel">
+      <h2 id="editor-title">未选中</h2>
+      <div id="editor-body">
+        <div class="hint">点列表里的条目，或直接点画布上的图形来编辑。</div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="statusbar">
+  <span>世界：<span class="k" id="sb-world">world</span></span>
+  <span>中心：<span class="k" id="sb-center">0, 0</span></span>
+  <span>缩放：<span class="k" id="sb-zoom">1.00×</span></span>
+  <span>光标：<span class="k" id="sb-cursor">—</span></span>
+  <span class="spacer" style="flex:1"></span>
+  <span>滚轮缩放 · 拖动平移 · 拖动顶点可改多边形</span>
+</div>
+
+<script>
+"use strict";
+
+// 坐标系统：世界坐标 (x, z) <-> 屏幕像素
+const state = {
+  regions: [],
+  warps: [],
+  selected: null,      // { type: 'region'|'warp', idx: number }
+  camX: 0, camZ: 0,    // 视图中心（世界坐标）
+  scale: 1,            // 每世界格 = scale 像素
+  world: 'world',
+  mouseWorld: null,
+  drag: null,          // 平移中 / 拖顶点中
+  // 底图（地图图片）：img 为 HTMLImageElement，绑定一个世界坐标矩形
+  bg: {
+    img: null,          // 已加载的图片对象
+    name: '',           // 文件名（用于 images.yml）
+    world: 'world',
+    minX: -500, minZ: -500, maxX: 500, maxZ: 500,
+    opacity: 0.85,
+    visible: true,
+    key: 'main_map',    // images.yml 里的段名
+  },
+};
+
+const canvas = document.getElementById('map-canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+// ---------- 坐标换算 ----------
+function worldToScreen(x, z) {
+  return {
+    x: canvas.width / 2 + (x - state.camX) * state.scale,
+    y: canvas.height / 2 + (z - state.camZ) * state.scale,
+  };
+}
+function screenToWorld(px, py) {
+  return {
+    x: state.camX + (px - canvas.width / 2) / state.scale,
+    z: state.camZ + (py - canvas.height / 2) / state.scale,
+  };
+}
+
+// ---------- 尺寸 ----------
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const r = wrap.getBoundingClientRect();
+  canvas.width = Math.floor(r.width * dpr);
+  canvas.height = Math.floor(r.height * dpr);
+  canvas.style.width = r.width + 'px';
+  canvas.style.height = r.height + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.width = Math.floor(r.width);
+  canvas.height = Math.floor(r.height);
+  state._dpr = dpr;
+  draw();
+}
+
+// ---------- 绘制 ----------
+function draw() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  drawBackground();
+  drawGrid();
+
+  // 区域
+  for (const rg of state.regions) {
+    drawRegion(rg);
+  }
+  // 传送点
+  for (const wp of state.warps) {
+    drawWarp(wp);
+  }
+
+  document.getElementById('empty-hint').style.display =
+    (state.regions.length === 0 && state.warps.length === 0) ? 'flex' : 'none';
+
+  document.getElementById('sb-center').textContent =
+    state.camX.toFixed(1) + ', ' + state.camZ.toFixed(1);
+  document.getElementById('sb-zoom').textContent = state.scale.toFixed(2) + '×';
+}
+
+/**
+ * 画地图底图。
+ *
+ * 绑定语义与服务端 images.yml 一致：
+ *   (minX, minZ) = 图片左上角（西北角），(maxX, maxZ) = 右下角（东南角）
+ *   图片上边 = 北（Z 小），左边 = 西（X 小）
+ */
+function drawBackground() {
+  const bg = state.bg;
+  if (!bg.img || !bg.visible) return;
+
+  const a = worldToScreen(bg.minX, bg.minZ);
+  const b = worldToScreen(bg.maxX, bg.maxZ);
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+  if (w < 1 || h < 1) return;
+
+  ctx.save();
+  ctx.globalAlpha = bg.opacity;
+  ctx.imageSmoothingEnabled = true;
+  try {
+    ctx.drawImage(bg.img, x, y, w, h);
+  } catch (e) { /* 图片未就绪 */ }
+  ctx.restore();
+
+  // 底图边框，便于确认绑定范围
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,211,77,0.55)';
+  ctx.setLineDash([6, 4]);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+}
+
+function drawGrid() {
+  const w = canvas.width, h = canvas.height;
+  // 选一个让网格间距在 40~120px 之间的“整齐”世界步长
+  let step = 1;
+  const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
+  for (const n of nice) {
+    if (n * state.scale >= 40) { step = n; break; }
+  }
+
+  const tl = screenToWorld(0, 0);
+  const br = screenToWorld(w, h);
+  const x0 = Math.floor(tl.x / step) * step;
+  const z0 = Math.floor(tl.z / step) * step;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+  ctx.lineWidth = 1;
+  for (let x = x0; x <= br.x; x += step) {
+    const s = worldToScreen(x, 0);
+    ctx.beginPath(); ctx.moveTo(s.x, 0); ctx.lineTo(s.x, h); ctx.stroke();
+  }
+  for (let z = z0; z <= br.z; z += step) {
+    const s = worldToScreen(0, z);
+    ctx.beginPath(); ctx.moveTo(0, s.y); ctx.lineTo(w, s.y); ctx.stroke();
+  }
+
+  // 原点轴线
+  ctx.strokeStyle = 'rgba(78,161,255,0.22)';
+  ctx.lineWidth = 1;
+  const o = worldToScreen(0, 0);
+  ctx.beginPath(); ctx.moveTo(o.x, 0); ctx.lineTo(o.x, h); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, o.y); ctx.lineTo(w, o.y); ctx.stroke();
+
+  // 刻度文字
+  ctx.fillStyle = 'rgba(139,147,163,0.7)';
+  ctx.font = '10px Consolas, monospace';
+  for (let x = x0; x <= br.x; x += step) {
+    const s = worldToScreen(x, 0);
+    ctx.fillText(String(Math.round(x)), s.x + 3, 12);
+  }
+  for (let z = z0; z <= br.z; z += step) {
+    const s = worldToScreen(0, z);
+    ctx.fillText(String(Math.round(z)), 3, s.y - 3);
+  }
+  ctx.restore();
+}
+
+function isSel(type, idx) {
+  return state.selected && state.selected.type === type && state.selected.idx === idx;
+}
+
+function drawRegion(rg) {
+  const sel = isSel('region', state.regions.indexOf(rg));
+  ctx.save();
+
+  if (rg.shape === 'polygon') {
+    const pts = rg.polygon.map(v => worldToScreen(v.x, v.z));
+    if (pts.length >= 3) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (rg.fillEnabled) { ctx.fillStyle = rgba(rg.fillColor, 0.18); ctx.fill(); }
+      ctx.strokeStyle = rgba(rg.lineColor, sel ? 1 : 0.75);
+      ctx.lineWidth = sel ? 2.5 : 1.5;
+      if (rg.showLine) ctx.stroke();
+    }
+    // 顶点手柄
+    if (sel) {
+      pts.forEach((p, i) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffd34d';
+        ctx.fill();
+        ctx.strokeStyle = '#15171c';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+    // 名称
+    if (pts.length) {
+      const c = centroid(pts);
+      drawLabel(stripColor(rg.name), c.x, c.y, sel);
+    }
+  } else {
+    const a = worldToScreen(rg.minX, rg.minZ);
+    const b = worldToScreen(rg.maxX, rg.maxZ);
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+
+    if (rg.fillEnabled) { ctx.fillStyle = rgba(rg.fillColor, 0.18); ctx.fillRect(x, y, w, h); }
+    ctx.strokeStyle = rgba(rg.borderColor, sel ? 1 : 0.75);
+    ctx.lineWidth = sel ? 2.5 : 1.5;
+    ctx.strokeRect(x, y, w, h);
+    drawLabel(stripColor(rg.name), x + w / 2, y + h / 2, sel);
+  }
+
+  ctx.restore();
+}
+
+function drawWarp(wp) {
+  const sel = isSel('warp', state.warps.indexOf(wp));
+  const p = worldToScreen(wp.x, wp.z);
+  ctx.save();
+
+  // 定位针形状
+  const r = sel ? 9 : 7;
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.lineTo(p.x - r * 0.7, p.y - r * 1.3);
+  ctx.arc(p.x, p.y - r * 1.9, r * 0.95, Math.PI * 0.85, Math.PI * 0.15, true);
+  ctx.closePath();
+  ctx.fillStyle = sel ? '#ffd34d' : '#4ea1ff';
+  ctx.fill();
+  ctx.strokeStyle = '#15171c';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  if (sel) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - r * 1.9, r * 2.1, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,211,77,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  drawLabel(stripColor(wp.name), p.x, p.y + 6, sel);
+  ctx.restore();
+}
+
+function drawLabel(text, cx, cy, sel) {
+  if (!text) return;
+  ctx.save();
+  ctx.font = '12px "Microsoft YaHei", sans-serif';
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = 'rgba(21,23,28,0.78)';
+  ctx.fillRect(cx - tw / 2 - 4, cy - 8, tw + 8, 16);
+  ctx.fillStyle = sel ? '#ffd34d' : '#e6e9ef';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, cx, cy);
+  ctx.restore();
+}
+
+function centroid(pts) {
+  let x = 0, y = 0;
+  for (const p of pts) { x += p.x; y += p.y; }
+  return { x: x / pts.length, y: y / pts.length };
+}
+
+// 颜色工具：支持 #RRGGBB / #AARRGGBB
+function rgba(hex, mul) {
+  if (!hex) return 'rgba(78,161,255,' + mul + ')';
+  let h = hex.replace('#', '');
+  let a = 255, r, g, b;
+  if (h.length === 8) {
+    a = parseInt(h.slice(0, 2), 16); h = h.slice(2);
+  }
+  r = parseInt(h.slice(0, 2), 16);
+  g = parseInt(h.slice(2, 4), 16);
+  b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${(a / 255 * mul).toFixed(3)})`;
+}
+
+// Minecraft 颜色码 §x 去掉，只留可见文字
+function stripColor(s) {
+  return String(s || '').replace(/§[0-9a-fk-or]/gi, '');
+}
+
+// ---------- 交互 ----------
+let panning = false, panStart = null, panCam = null;
+let dragVertex = null;
+
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const wpt = screenToWorld(mx, my);
+
+  // 1) 选中状态下，先判断是否点在多边形顶点上
+  if (state.selected && state.selected.type === 'region') {
+    const rg = state.regions[state.selected.idx];
+    if (rg && rg.shape === 'polygon') {
+      for (let i = 0; i < rg.polygon.length; i++) {
+        const p = worldToScreen(rg.polygon[i].x, rg.polygon[i].z);
+        if (Math.hypot(p.x - mx, p.y - my) <= 8) {
+          dragVertex = i;
+          return;
+        }
+      }
+    }
+  }
+
+  // 2) 命中测试：传送点优先（小目标）
+  const hitWarp = hitTestWarp(mx, my);
+  if (hitWarp >= 0) { select('warp', hitWarp); return; }
+
+  const hitRegion = hitTestRegion(wpt.x, wpt.z);
+  if (hitRegion >= 0) { select('region', hitRegion); return; }
+
+  // 3) 空白处：开始平移
+  panning = true;
+  panStart = { x: mx, y: my };
+  panCam = { x: state.camX, z: state.camZ };
+  wrap.classList.add('dragging');
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const wpt = screenToWorld(mx, my);
+  state.mouseWorld = wpt;
+  document.getElementById('sb-cursor').textContent =
+    wpt.x.toFixed(1) + ', ' + wpt.z.toFixed(1);
+
+  if (dragVertex !== null && state.selected) {
+    const rg = state.regions[state.selected.idx];
+    rg.polygon[dragVertex] = { x: round1(wpt.x), z: round1(wpt.z) };
+    draw(); syncEditor();
+    return;
+  }
+
+  if (panning && panStart) {
+    state.camX = panCam.x - (mx - panStart.x) / state.scale;
+    state.camZ = panCam.z - (my - panStart.y) / state.scale;
+    draw();
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  panning = false; panStart = null;
+  dragVertex = null;
+  wrap.classList.remove('dragging');
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const before = screenToWorld(mx, my);
+
+  const k = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+  state.scale = Math.max(0.02, Math.min(40, state.scale * k));
+
+  const after = screenToWorld(mx, my);
+  state.camX += before.x - after.x;
+  state.camZ += before.z - after.z;
+  draw();
+}, { passive: false });
+
+function hitTestWarp(mx, my) {
+  for (let i = state.warps.length - 1; i >= 0; i--) {
+    const wp = state.warps[i];
+    const p = worldToScreen(wp.x, wp.z);
+    if (Math.hypot(p.x - mx, p.y - 12 - my) <= 14) return i;
+  }
+  return -1;
+}
+
+function hitTestRegion(x, z) {
+  for (let i = state.regions.length - 1; i >= 0; i--) {
+    const rg = state.regions[i];
+    if (rg.shape === 'polygon') {
+      if (pointInPolygon(x, z, rg.polygon)) return i;
+    } else {
+      if (x >= rg.minX && x <= rg.maxX && z >= rg.minZ && z <= rg.maxZ) return i;
+    }
+  }
+  return -1;
+}
+
+function pointInPolygon(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x, zi = poly[i].z;
+    const xj = poly[j].x, zj = poly[j].z;
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function round1(v) { return Math.round(v * 10) / 10; }
+
+// ---------- 选中与编辑面板 ----------
+function select(type, idx) {
+  state.selected = { type, idx };
+  renderLists();
+  syncEditor();
+  draw();
+}
+
+function renderLists() {
+  const rl = document.getElementById('region-list');
+  rl.innerHTML = '';
+  state.regions.forEach((rg, i) => {
+    const d = document.createElement('div');
+    d.className = 'list-item' + (isSel('region', i) ? ' sel' : '');
+    const color = rg.shape === 'polygon' ? rg.lineColor : rg.borderColor;
+    d.innerHTML = `<span class="swatch" style="background:${rgba(color, 1)}"></span>
+      <span class="nm">${esc(stripColor(rg.name) || '(未命名)')}</span>
+      <span class="tag">${rg.shape === 'polygon' ? '多边形' : '矩形'}</span>`;
+    d.onclick = () => select('region', i);
+    rl.appendChild(d);
+  });
+  document.getElementById('region-count').textContent = state.regions.length;
+  document.getElementById('btn-clear-regions').style.display = state.regions.length ? '' : 'none';
+  const rsrc = document.getElementById('region-src');
+  rsrc.textContent = state.regions.length && state.regionSourceName
+    ? '来自 ' + state.regionSourceName : '';
+
+  const wl = document.getElementById('warp-list');
+  wl.innerHTML = '';
+  state.warps.forEach((wp, i) => {
+    const d = document.createElement('div');
+    d.className = 'list-item' + (isSel('warp', i) ? ' sel' : '');
+    d.innerHTML = `<span class="swatch" style="background:#4ea1ff"></span>
+      <span class="nm">${esc(stripColor(wp.name) || '(未命名)')}</span>
+      <span class="tag">${wp.x}, ${wp.z}</span>`;
+    d.onclick = () => select('warp', i);
+    wl.appendChild(d);
+  });
+  document.getElementById('warp-count').textContent = state.warps.length;
+  document.getElementById('btn-clear-warps').style.display = state.warps.length ? '' : 'none';
+  const wsrc = document.getElementById('warp-src');
+  wsrc.textContent = state.warps.length && state.warpSourceName
+    ? '来自 ' + state.warpSourceName : '';
+
+  renderBgPanel();
+}
+
+/** 侧栏「地图底图」面板：绑定范围、透明度、显隐、导出用段名。 */
+function renderBgPanel() {
+  const bg = state.bg;
+  const badge = document.getElementById('bg-state');
+  const panel = document.getElementById('bg-panel');
+
+  if (!bg.img) {
+    badge.textContent = '未导入';
+    panel.innerHTML = '<div class="hint">点顶部「🖼 导入地图」，支持 PNG/JPG/WebP 与加密的 .startrail。</div>';
+    return;
+  }
+
+  badge.textContent = bg.img.width + '×' + bg.img.height;
+
+  panel.innerHTML = `
+    <div class="field"><label>段名（images.yml）</label><input type="text" id="bg-key" value="${escAttr(bg.key)}"></div>
+    <div class="field"><label>文件名</label><input type="text" id="bg-name" value="${escAttr(bg.name)}"></div>
+    <div class="field"><label>世界</label><input type="text" id="bg-world" value="${escAttr(bg.world)}"></div>
+    <div class="field-row">
+      <div class="field"><label>minX（西）</label><input type="number" step="1" id="bg-minx" value="${bg.minX}"></div>
+      <div class="field"><label>maxX（东）</label><input type="number" step="1" id="bg-maxx" value="${bg.maxX}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>minZ（北）</label><input type="number" step="1" id="bg-minz" value="${bg.minZ}"></div>
+      <div class="field"><label>maxZ（南）</label><input type="number" step="1" id="bg-maxz" value="${bg.maxZ}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>透明度</label><input type="number" step="0.05" min="0.1" max="1" id="bg-opacity" value="${bg.opacity}"></div>
+      <div class="field"><label>&nbsp;</label>
+        <label style="font-size:12px;display:flex;align-items:center;gap:6px;padding-top:7px">
+          <input type="checkbox" id="bg-visible" ${bg.visible ? 'checked' : ''}> 显示底图
+        </label>
+      </div>
+    </div>
+    <div class="field-row">
+      <button class="btn" id="bg-fit-to-data" style="flex:1;font-size:12px">贴合当前区域</button>
+      <button class="btn danger" id="bg-remove" style="flex:1;font-size:12px">移除底图</button>
+    </div>
+  `;
+
+  const $ = id => document.getElementById(id);
+  $('bg-key').oninput = e => { bg.key = e.target.value; };
+  $('bg-name').oninput = e => { bg.name = e.target.value; };
+  $('bg-world').oninput = e => { bg.world = e.target.value; };
+  ['minx:minX', 'maxx:maxX', 'minz:minZ', 'maxz:maxZ'].forEach(p => {
+    const [id, prop] = p.split(':');
+    $('bg-' + id).oninput = e => {
+      const v = parseFloat(e.target.value);
+      if (isFinite(v)) { bg[prop] = v; draw(); }
+    };
+  });
+  $('bg-opacity').oninput = e => {
+    const v = parseFloat(e.target.value);
+    if (isFinite(v)) { bg.opacity = Math.max(0.1, Math.min(1, v)); draw(); }
+  };
+  $('bg-visible').onchange = e => { bg.visible = e.target.checked; draw(); };
+
+  $('bg-fit-to-data').onclick = () => {
+    const pts = [];
+    for (const rg of state.regions) {
+      if (rg.shape === 'polygon') rg.polygon.forEach(v => pts.push([v.x, v.z]));
+      else { pts.push([rg.minX, rg.minZ]); pts.push([rg.maxX, rg.maxZ]); }
+    }
+    for (const wp of state.warps) pts.push([wp.x, wp.z]);
+    if (!pts.length) { alert('还没有区域或传送点，无法贴合。'); return; }
+    const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+    bg.minX = Math.min(...xs); bg.maxX = Math.max(...xs);
+    bg.minZ = Math.min(...zs); bg.maxZ = Math.max(...zs);
+    // 按图片宽高比微调，避免拉伸
+    const imgRatio = bg.img.width / bg.img.height;
+    const boxW = bg.maxX - bg.minX, boxH = bg.maxZ - bg.minZ;
+    if (boxW / boxH > imgRatio) {
+      const wantH = boxW / imgRatio, extra = (wantH - boxH) / 2;
+      bg.minZ -= extra; bg.maxZ += extra;
+    } else {
+      const wantW = boxH * imgRatio, extra = (wantW - boxW) / 2;
+      bg.minX -= extra; bg.maxX += extra;
+    }
+    renderLists(); draw();
+  };
+
+  $('bg-remove').onclick = () => {
+    bg.img = null; bg.name = '';
+    renderLists(); draw();
+  };
+}
+
+function syncEditor() {
+  const title = document.getElementById('editor-title');
+  const body = document.getElementById('editor-body');
+  if (!state.selected) {
+    title.textContent = '未选中';
+    body.innerHTML = '<div class="hint">点列表里的条目，或直接点画布上的图形来编辑。</div>';
+    return;
+  }
+
+  const { type, idx } = state.selected;
+  if (type === 'region') {
+    const rg = state.regions[idx];
+    title.textContent = '编辑区域 · ' + (rg.shape === 'polygon' ? '多边形' : '矩形');
+    body.innerHTML = `
+      <div class="field"><label>名称</label><input type="text" id="e-name" value="${escAttr(rg.name)}"></div>
+      <div class="field"><label>ID（段内 key）</label><input type="text" id="e-id" value="${escAttr(rg.key || '')}"></div>
+      <div class="field"><label>世界</label><input type="text" id="e-world" value="${escAttr(rg.world)}"></div>
+      ${rg.shape === 'polygon' ? `
+        <div class="field"><label>线条颜色</label><input type="text" id="e-line" value="${escAttr(rg.lineColor)}"></div>
+        <div class="field"><label>填充颜色</label><input type="text" id="e-fill" value="${escAttr(rg.fillColor)}"></div>
+        <div class="field-row">
+          <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="e-showline" ${rg.showLine ? 'checked' : ''}> 显示线</label>
+          <label style="font-size:12px;color:var(--muted)"><input type="checkbox" id="e-fillen" ${rg.fillEnabled ? 'checked' : ''}> 填充</label>
+        </div>
+        <div class="hint">顶点 ${rg.polygon.length} 个 · 拖动画布上的黄色圆点可调整</div>
+      ` : `
+        <div class="field-row">
+          <div class="field"><label>minX</label><input type="number" step="0.5" id="e-minx" value="${rg.minX}"></div>
+          <div class="field"><label>maxX</label><input type="number" step="0.5" id="e-maxx" value="${rg.maxX}"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>minZ</label><input type="number" step="0.5" id="e-minz" value="${rg.minZ}"></div>
+          <div class="field"><label>maxZ</label><input type="number" step="0.5" id="e-maxz" value="${rg.maxZ}"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>minY</label><input type="number" step="1" id="e-miny" value="${rg.minY}"></div>
+          <div class="field"><label>maxY</label><input type="number" step="1" id="e-maxy" value="${rg.maxY}"></div>
+        </div>
+        <div class="field"><label>类型</label>
+          <select id="e-type">
+            ${['normal','safe','danger','custom'].map(t =>
+              `<option value="${t}" ${rg.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>边框颜色</label><input type="text" id="e-border" value="${escAttr(rg.borderColor)}"></div>
+        <div class="field"><label>填充颜色</label><input type="text" id="e-fill" value="${escAttr(rg.fillColor)}"></div>
+      `}
+      <div class="field"><label>描述</label><textarea id="e-descr" rows="2">${esc(rg.description || '')}</textarea></div>
+      <button class="btn danger" id="e-del" style="width:100%">删除这个区域</button>
+    `;
+    bindRegionEditor(rg);
+  } else {
+    const wp = state.warps[idx];
+    title.textContent = '编辑传送点';
+    body.innerHTML = `
+      <div class="field"><label>名称</label><input type="text" id="e-name" value="${escAttr(wp.name)}"></div>
+      <div class="field"><label>ID（段内 key）</label><input type="text" id="e-id" value="${escAttr(wp.key || '')}"></div>
+      <div class="field"><label>世界</label><input type="text" id="e-world" value="${escAttr(wp.world)}"></div>
+      <div class="field-row">
+        <div class="field"><label>X</label><input type="number" step="0.5" id="e-x" value="${wp.x}"></div>
+        <div class="field"><label>Y</label><input type="number" step="1" id="e-y" value="${wp.y}"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Z</label><input type="number" step="0.5" id="e-z" value="${wp.z}"></div>
+        <div class="field"><label>图标</label><input type="text" id="e-icon" value="${escAttr(wp.iconKey || '传送点')}"></div>
+      </div>
+      <div class="field"><label>描述</label><textarea id="e-descr" rows="2">${esc(wp.descr || '')}</textarea></div>
+      <button class="btn danger" id="e-del" style="width:100%">删除这个传送点</button>
+    `;
+    bindWarpEditor(wp);
+  }
+}
+
+function bindRegionEditor(rg) {
+  const $ = id => document.getElementById(id);
+  $('e-name').oninput = e => { rg.name = e.target.value; renderLists(); draw(); };
+  $('e-id').oninput = e => { rg.key = e.target.value; };
+  $('e-world').oninput = e => { rg.world = e.target.value; };
+  $('e-descr').oninput = e => { rg.description = e.target.value; };
+
+  if (rg.shape === 'polygon') {
+    $('e-line').oninput = e => { rg.lineColor = e.target.value; renderLists(); draw(); };
+    $('e-fill').oninput = e => { rg.fillColor = e.target.value; };
+    $('e-showline').onchange = e => { rg.showLine = e.target.checked; draw(); };
+    $('e-fillen').onchange = e => { rg.fillEnabled = e.target.checked; draw(); };
+  } else {
+    ['minx:minX', 'maxx:maxX', 'minz:minZ', 'maxz:maxZ', 'miny:minY', 'maxy:maxY'].forEach(pair => {
+      const [id, prop] = pair.split(':');
+      $(`e-${id}`).oninput = e => {
+        rg[prop] = parseFloat(e.target.value) || 0;
+        renderLists(); draw();
+      };
+    });
+    $('e-type').onchange = e => { rg.type = e.target.value; };
+    $('e-border').oninput = e => { rg.borderColor = e.target.value; renderLists(); draw(); };
+    $('e-fill').oninput = e => { rg.fillColor = e.target.value; };
+  }
+
+  $('e-del').onclick = () => {
+    state.regions.splice(state.selected.idx, 1);
+    state.selected = null;
+    renderLists(); syncEditor(); draw();
+  };
+}
+
+function bindWarpEditor(wp) {
+  const $ = id => document.getElementById(id);
+  $('e-name').oninput = e => { wp.name = e.target.value; renderLists(); draw(); };
+  $('e-id').oninput = e => { wp.key = e.target.value; };
+  $('e-world').oninput = e => { wp.world = e.target.value; };
+  $('e-icon').oninput = e => { wp.iconKey = e.target.value; };
+  $('e-descr').oninput = e => { wp.descr = e.target.value; };
+  ['x', 'y', 'z'].forEach(k => {
+    $(`e-${k}`).oninput = e => {
+      wp[k] = parseFloat(e.target.value) || 0;
+      renderLists(); draw();
+    };
+  });
+  $('e-del').onclick = () => {
+    state.warps.splice(state.selected.idx, 1);
+    state.selected = null;
+    renderLists(); syncEditor(); draw();
+  };
+}
+
+// ---------- 添加 ----------
+document.getElementById('btn-clear-regions').onclick = () => {
+  if (!state.regions.length) return;
+  if (!confirm('确定清空全部 ' + state.regions.length + ' 个区域？（传送点不受影响）')) return;
+  state.regions = [];
+  state.selected = null;
+  renderLists(); syncEditor(); draw();
+  flashToast('已清空区域');
+};
+
+document.getElementById('btn-clear-warps').onclick = () => {
+  if (!state.warps.length) return;
+  if (!confirm('确定清空全部 ' + state.warps.length + ' 个传送点？（区域不受影响）')) return;
+  state.warps = [];
+  state.selected = null;
+  renderLists(); syncEditor(); draw();
+  flashToast('已清空传送点');
+};
+
+document.getElementById('btn-add-rect').onclick = () => {
+  const c = state.mouseWorld || { x: state.camX, z: state.camZ };
+  const half = 40 / state.scale;
+  state.regions.push({
+    shape: 'rectangle', key: 'region' + (state.regions.length + 1),
+    name: '新矩形区域', world: state.world,
+    minX: round1(c.x - half), maxX: round1(c.x + half),
+    minZ: round1(c.z - half), maxZ: round1(c.z + half),
+    minY: -64, maxY: 320, type: 'normal',
+    borderColor: '#00FF00', fillColor: '#3300FF00', borderWidth: 2,
+    description: '', fillEnabled: false,
+  });
+  select('region', state.regions.length - 1);
+};
+
+document.getElementById('btn-add-poly').onclick = () => {
+  const c = state.mouseWorld || { x: state.camX, z: state.camZ };
+  const r = 45 / state.scale;
+  const poly = [];
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI * 2 * i / 6 - Math.PI / 2;
+    poly.push({ x: round1(c.x + Math.cos(a) * r), z: round1(c.z + Math.sin(a) * r) });
+  }
+  state.regions.push({
+    shape: 'polygon', key: 'polygon' + (state.regions.length + 1),
+    name: '新多边形区域', world: state.world,
+    lineColor: '#00FF00', fillColor: '#3300FF00',
+    showLine: true, fillEnabled: false, polygon: poly,
+    description: '',
+  });
+  select('region', state.regions.length - 1);
+};
+
+document.getElementById('btn-add-warp').onclick = () => {
+  const c = state.mouseWorld || { x: state.camX, z: state.camZ };
+  state.warps.push({
+    key: 'warp' + (state.warps.length + 1),
+    name: '新传送点', world: state.world,
+    x: round1(c.x), y: 64, z: round1(c.z),
+    iconKey: '传送点', descr: '',
+  });
+  select('warp', state.warps.length - 1);
+};
+
+// ---------- 视图 ----------
+document.getElementById('btn-fit').onclick = () => {
+  const pts = [];
+  for (const rg of state.regions) {
+    if (rg.shape === 'polygon') rg.polygon.forEach(v => pts.push([v.x, v.z]));
+    else { pts.push([rg.minX, rg.minZ]); pts.push([rg.maxX, rg.maxZ]); }
+  }
+  for (const wp of state.warps) pts.push([wp.x, wp.z]);
+  if (!pts.length) { state.camX = 0; state.camZ = 0; state.scale = 1; draw(); return; }
+
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  state.camX = (minX + maxX) / 2;
+  state.camZ = (minZ + maxZ) / 2;
+  const pad = 80;
+  const sx = (canvas.width - pad * 2) / Math.max(1, maxX - minX);
+  const sz = (canvas.height - pad * 2) / Math.max(1, maxZ - minZ);
+  state.scale = Math.max(0.02, Math.min(sx, sz));
+  draw();
+};
+
+// ---------- 导出 ----------
+document.getElementById('btn-export').onclick = () => {
+  const yaml = buildYaml();
+  const warpYaml = buildWarpYaml();
+  const imagesYaml = buildImagesYaml();
+  const dlg = document.createElement('div');
+  dlg.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;
+    display:flex;align-items:center;justify-content:center;padding:40px;`;
+  dlg.innerHTML = `
+    <div style="background:var(--panel);border:1px solid var(--border);border-radius:10px;
+      padding:16px;width:min(880px,90vw);max-height:80vh;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <b>导出结果</b><span class="hint">贴进服务端插件目录对应文件即可</span>
+        <span style="flex:1"></span>
+        <button class="btn" id="dl-regions">下载 regions.yml</button>
+        <button class="btn" id="dl-warps">下载 warps.yml</button>
+        ${imagesYaml ? '<button class="btn" id="dl-images">下载 images.yml</button>' : ''}
+        <button class="btn" id="dl-close">关闭</button>
+      </div>
+      <textarea readonly style="flex:1;min-height:300px;background:var(--panel2);color:var(--text);
+        border:1px solid var(--border);border-radius:6px;padding:10px;font-family:Consolas,monospace;
+        font-size:12px;resize:none;">${esc(yaml + '\n' + warpYaml + (imagesYaml ? '\n' + imagesYaml : ''))}</textarea>
+    </div>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector('#dl-close').onclick = () => dlg.remove();
+  dlg.querySelector('#dl-regions').onclick = () => download('regions.yml', yaml);
+  dlg.querySelector('#dl-warps').onclick = () => download('warps.yml', warpYaml);
+  if (imagesYaml) {
+    const ib = dlg.querySelector('#dl-images');
+    if (ib) ib.onclick = () => download('images.yml', imagesYaml);
+  }
+};
+
+function download(name, text) {
+  const blob = new Blob([text], { type: 'text/yaml;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- 文件：打开 / 保存 / 记忆上次位置 ----------
+const FS_SUPPORTED = typeof window !== 'undefined' && 'showOpenFilePicker' in window;
+
+let fileHandle = null;      // 当前绑定的文件句柄（保存时就地写回）
+let pendingHandle = null;   // 上次的文件句柄，权限需重新确认
+
+function setIndicator(name) {
+  const el = document.getElementById('file-indicator');
+  const nm = document.getElementById('file-name-show');
+  if (name) { nm.textContent = name; el.style.display = ''; }
+  else { el.style.display = 'none'; }
+}
+
+function setRestoreButton(show) {
+  document.getElementById('btn-restore').style.display = show ? '' : 'none';
+}
+
+document.getElementById('btn-open').onclick = () => openConfigFile();
+
+document.getElementById('btn-import-image').onclick = () => importMapImage();
+
+/* ===================== 地图底图导入 ===================== */
+// 与 mod-forge ImageCrypto 一致的 .startrail / .mmap 格式：
+//   "MMAP"(4) + 版本(1) + 文件名长度(2, 大端) + 文件名(UTF-8) + IV(16) + AES/CBC/PKCS5 密文
+//   密钥 = SHA-256("MMmap-Xaero-Static-Image-2026") 的前 16 字节
+const MMAP_MAGIC = [0x4D, 0x4D, 0x41, 0x50];
+const MMAP_KEY_STR = 'MMmap-Xaero-Static-Image-2026';
+
+function hasWebCrypto() {
+  return typeof crypto !== 'undefined' && !!crypto.subtle;
+}
+
+/** 尝试按 .mmap/.startrail 格式解密；不是该格式或解密失败返回 null。 */
+/**
+ * 解密 .startrail / .mmap。
+ *
+ * 支持两种版本：
+ *   版本 1（旧）：密文 = 纯图片字节
+ *   版本 2（新）：密文 = [元数据长度(4,大端)][元数据 UTF-8][图片字节]
+ *                 元数据形如 minX=-429\nminZ=-231\nmaxX=431\nmaxZ=1315\nworld=world\n
+ *
+ * @returns {{ name, blob, meta }} meta 为坐标绑定对象或 null
+ */
+async function decryptMmap(bytes) {
+  if (!bytes || bytes.length < 7) return null;
+  if (!MMAP_MAGIC.every((v, i) => bytes[i] === v)) return null;
+
+  const version = bytes[4];
+  if (version !== 1 && version !== 2) return null;
+
+  const nameLen = (bytes[5] << 8) | bytes[6];
+  let offset = 7;
+  if (offset + nameLen + 16 > bytes.length) return null;
+  const name = new TextDecoder().decode(bytes.subarray(offset, offset + nameLen));
+  offset += nameLen;
+  const iv = bytes.subarray(offset, offset + 16);
+  offset += 16;
+  const encrypted = bytes.subarray(offset);
+
+  if (!hasWebCrypto()) {
+    throw new Error('当前浏览器不支持 WebCrypto（解密加密图片需要），请用较新的 Chrome / Edge');
+  }
+  const keyMat = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(MMAP_KEY_STR));
+  const key = await crypto.subtle.importKey('raw', keyMat.slice(0, 16), { name: 'AES-CBC' }, false, ['decrypt']);
+  let plain;
+  try {
+    plain = await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, encrypted);
+  } catch (e) {
+    return null;
+  }
+
+  // 版本 1：整段都是图片
+  if (version === 1) {
+    return { name, blob: new Blob([plain], { type: 'image/png' }), meta: null };
+  }
+
+  // 版本 2：先读 4 字节元数据长度
+  if (plain.length < 4) return null;
+  const dv = new DataView(plain);
+  const metaLen = dv.getUint32(0, false);
+  if (metaLen < 0 || 4 + metaLen > plain.length) return null;
+
+  const metaBytes = plain.slice(4, 4 + metaLen);
+  const imageBytes = plain.slice(4 + metaLen);
+
+  let meta = null;
+  try {
+    const text = new TextDecoder().decode(metaBytes);
+    const map = {};
+    for (const line of text.split('\n')) {
+      const s = line.trim();
+      if (!s) continue;
+      const eq = s.indexOf('=');
+      if (eq > 0) map[s.slice(0, eq).trim()] = s.slice(eq + 1).trim();
+    }
+    if (map.minX !== undefined && map.minZ !== undefined && map.maxX !== undefined && map.maxZ !== undefined) {
+      meta = {
+        minX: parseFloat(map.minX), minZ: parseFloat(map.minZ),
+        maxX: parseFloat(map.maxX), maxZ: parseFloat(map.maxZ),
+        world: map.world || 'world', key: map.key || '',
+      };
+    }
+  } catch (e) { /* 元数据坏了就当没有 */ }
+
+  return { name, blob: new Blob([imageBytes], { type: 'image/png' }), meta };
+}
+
+const IMG_TYPES = [{
+  description: '地图图片',
+  accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.webp'], 'application/octet-stream': ['.mmap', '.startrail'] },
+}];
+
+/**
+ * 导入地图图片。
+ *
+ * 优先用 showOpenFilePicker —— 它返回的句柄能存进 IndexedDB，
+ * 下次打开编辑器时可按「上次的文件」自动重新加载（等于记住了路径）。
+ * 不支持该 API 的浏览器退回 <input type=file>：能导入，但记不住文件。
+ */
+async function importMapImage() {
+  if (typeof window === 'undefined' || !('showOpenFilePicker' in window)) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.png,.jpg,.jpeg,.webp,.mmap,.startrail';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0];
+      if (f) loadImageFile(f, null);
+    };
+    inp.click();
+    return;
+  }
+
+  try {
+    const opts = { types: IMG_TYPES, multiple: false };
+    // 上次图片所在的目录作为起点，省得每次翻
+    const lastHandle = await dbGet('bgImageHandle');
+    if (lastHandle) opts.startIn = lastHandle;
+    const [handle] = await window.showOpenFilePicker(opts);
+    const file = await handle.getFile();
+    await loadImageFile(file, handle);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    // startIn 失效时退一步重开
+    try {
+      const [handle] = await window.showOpenFilePicker({ types: IMG_TYPES, multiple: false });
+      const file = await handle.getFile();
+      await loadImageFile(file, handle);
+    } catch (e2) {
+      if (!e2 || e2.name !== 'AbortError') alert('选择图片失败：' + (e2 && e2.message || e2));
+    }
+  }
+}
+
+/** 记住图片文件句柄（下次打开自动重载 + 对话框默认目录）。 */
+async function rememberImageHandle(handle) {
+  if (!handle) return;
+  await dbPut('bgImageHandle', handle);
+}
+
+/**
+ * 从已保存的句柄重新加载底图。
+ * 浏览器要求重新授权时会失败 —— 那时静默跳过，用户可手动再导入。
+ */
+async function restoreImageFromHandle() {
+  const handle = await dbGet('bgImageHandle');
+  if (!handle) return;
+  try {
+    const opts = { mode: 'read' };
+    let perm = await handle.queryPermission(opts);
+    if (perm !== 'granted') perm = await handle.requestPermission(opts);
+    if (perm !== 'granted') return;        // 没授权就不打扰用户
+
+    const file = await handle.getFile();
+    await loadImageFile(file, handle, true);   // silent = 不弹「已导入」提示
+  } catch (e) {
+    // 文件被移动/删除：静默失败，用户可手动重新导入
+    console.info('上次的地图文件无法重新加载：', e && e.message);
+  }
+}
+
+/**
+ * 加载一张地图图片。
+ *
+ * @param file     浏览器 File 对象
+ * @param imgHandle 对应的文件句柄（用 <input type=file> 打开时为 null）
+ * @param silent    true = 不弹「已导入」提示（用于自动恢复）
+ */
+async function loadImageFile(file, imgHandle, silent) {
+  const isEncrypted = /\.(mmap|startrail)$/i.test(file.name);
+  let boundMeta = null;         // 加密文件里自带的坐标绑定
+  try {
+    let src;
+    if (isEncrypted) {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const dec = await decryptMmap(buf);
+      if (!dec) {
+        if (!silent) alert('这个文件解密失败。\n\n可能不是有效的 .startrail / .mmap 文件，或密钥不匹配。');
+        return;
+      }
+      src = URL.createObjectURL(dec.blob);
+      boundMeta = dec.meta;            // 文件里自带的坐标（v2 才有）
+    } else {
+      src = URL.createObjectURL(file);
+    }
+
+    const img = new Image();
+    img.onload = () => {
+      const isRestore = !!silent;
+      state.bg.img = img;
+
+      if (!isRestore) {
+        // 新导入：按文件名推默认值
+        state.bg.name = file.name.replace(/\.(mmap|startrail)$/i, '');
+        state.bg.key = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'main_map';
+
+        if (boundMeta) {
+          // 文件里带了坐标 → 直接用它（这是 .startrail 记账坐标的意义）
+          state.bg.minX = boundMeta.minX;
+          state.bg.minZ = boundMeta.minZ;
+          state.bg.maxX = boundMeta.maxX;
+          state.bg.maxZ = boundMeta.maxZ;
+          if (boundMeta.world) state.bg.world = boundMeta.world;
+          if (boundMeta.key) state.bg.key = boundMeta.key;
+        } else {
+          // 没有坐标 → 先铺一个合理范围，用户再调
+          const spanX = 1000, spanZ = Math.round(1000 * (img.height / img.width) || 1000);
+          state.bg.minX = -spanX / 2;
+          state.bg.maxX = spanX / 2;
+          state.bg.minZ = -spanZ / 2;
+          state.bg.maxZ = spanZ / 2;
+        }
+        state.bg.visible = true;
+      }
+      // 自动恢复时保留用户上次调好的范围与透明度
+
+      renderLists();
+      syncEditor();
+      draw();
+
+      // 记住这个图片文件（句柄存 IndexedDB），下次打开自动按该路径重新加载
+      if (imgHandle) rememberImageHandle(imgHandle);
+
+      if (!isRestore) {
+        const bound = boundMeta
+          ? '\n\n✅ 已从文件里读出坐标绑定：(' + boundMeta.minX + ', ' + boundMeta.minZ + ') → ('
+            + boundMeta.maxX + ', ' + boundMeta.maxZ + ')，世界 ' + boundMeta.world
+          : '\n\n⚠️ 这个文件里没有坐标信息，请在右侧「地图底图」里手动填好 minX/minZ/maxX/maxZ。'
+            + '\n（用 /startrail crypt 加密并带上坐标的文件，会自动带坐标）';
+        alert('地图已导入：' + file.name + bound + '\n\n（已记住这个文件，下次打开会自动重新加载）');
+      }
+    };
+    img.onerror = () => alert('图片加载失败，可能格式不受支持。');
+    img.src = src;
+  } catch (e) {
+    alert('导入失败：' + (e.message || e));
+  }
+}
+
+async function openConfigFile() {
+  if (!FS_SUPPORTED) {
+    // 不支持 File System Access 的浏览器：退回 <input type=file>（只能读、不能写回）
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.yml,.yaml';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      loadYaml(await f.text());
+      fileHandle = null;
+      setIndicator(f.name + '（只读，浏览器不支持写回）');
+    };
+    inp.click();
+    return;
+  }
+
+  try {
+    // 记住上次所在目录：把父目录作为 startIn 传进去
+    const startIn = await getLastDirHandle();
+    const opts = {
+      types: [{ description: 'YAML 配置', accept: { 'text/yaml': ['.yml', '.yaml'] } }],
+      multiple: true,          // 可以一次选中 regions.yml + warps.yml
+    };
+    if (startIn) opts.startIn = startIn;
+
+    const handles = await window.showOpenFilePicker(opts);
+    await readManyHandles(handles);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;   // 用户取消，不算错误
+    // startIn 目录失效时 Chrome 会抛错，退一步重开一次（不带 startIn）
+    try {
+      const handles = await window.showOpenFilePicker({
+        types: [{ description: 'YAML 配置', accept: { 'text/yaml': ['.yml', '.yaml'] } }],
+        multiple: true,
+      });
+      await readManyHandles(handles);
+    } catch (e2) {
+      if (!e2 || e2.name !== 'AbortError') alert('打开文件失败：' + (e2 && e2.message || e2));
+    }
+  }
+}
+
+/**
+ * 一次读入多个配置文件，把它们合并进编辑器。
+ *
+ * 典型用法：同时选中 regions.yml 与 warps.yml —— 区域来自前者、传送点来自后者。
+ * 合并规则：**按类型各自累加**，不会互相覆盖。
+ */
+/**
+ * 读入一个或多个配置文件，按**类型**合并进编辑器。
+ *
+ * 关键行为：区域与传送点**互不覆盖**。
+ *   · 只选 regions.yml  → 只替换区域，已载入的传送点保留
+ *   · 只选 warps.yml    → 只替换传送点，已载入的区域保留
+ *   · 两个一起选        → 两类都替换
+ *
+ * 这样就能先把区域打开、再单独打开传送点，两者同时显示在地图上。
+ * 若想清空某一类，用侧栏对应的「清空」按钮。
+ */
+async function readManyHandles(handles) {
+  if (!handles || !handles.length) return;
+
+  const collectedRegions = [];
+  const collectedWarps = [];
+  const names = [];
+  let sawRegions = false;
+  let sawWarps = false;
+  let lastHandle = null;
+
+  for (const h of handles) {
+    try {
+      const file = await h.getFile();
+      const text = await file.text();
+      const parsed = parseConfigText(text);
+      if (!parsed) continue;
+
+      // 只有文件里确实含有某一类时才计入，避免「空文件把已有内容清空」
+      if (parsed.regions.length) { collectedRegions.push(...parsed.regions); sawRegions = true; }
+      if (parsed.warps.length) { collectedWarps.push(...parsed.warps); sawWarps = true; }
+
+      names.push(h.name);
+      lastHandle = h;
+    } catch (e) {
+      console.warn('读取失败: ' + (h && h.name), e);
+    }
+  }
+
+  if (!names.length) { alert('没有读到可用的配置内容。'); return; }
+  if (!sawRegions && !sawWarps) {
+    alert('这些文件里没有可识别的区域或传送点。\n\n请确认是 regions.yml / warps.yml，或编辑器导出的文件。');
+    return;
+  }
+
+  // —— 按类型合并：只替换本次真正读到的类型 ——
+  if (sawRegions) state.regions = collectedRegions;
+  if (sawWarps) state.warps = collectedWarps;
+
+  state.selected = null;
+
+  // 记录每类内容的来源文件名，侧栏会显示
+  if (sawRegions) state.regionSourceName = names.filter(n => /region/i.test(n)).join(', ') || names.join(', ');
+  if (sawWarps) state.warpSourceName = names.filter(n => /warp/i.test(n)).join(', ') || names.join(', ');
+
+  renderLists(); syncEditor();
+  document.getElementById('btn-fit').click();
+
+  // 就地保存绑到最后一个文件；多文件时提示用户用「另存为」
+  fileHandle = handles.length === 1 ? lastHandle : null;
+  pendingHandle = null;
+
+  const parts = [];
+  if (sawRegions) parts.push('区域 ' + collectedRegions.length);
+  if (sawWarps) parts.push('传送点 ' + collectedWarps.length);
+  setIndicator(names.join(' + '));
+  setRestoreButton(false);
+
+  if (lastHandle) {
+    await saveFileHandleToDb(lastHandle);
+    await rememberDirOf(lastHandle);
+  }
+
+  // 非首次载入时给个轻提示，说明是「合并」而不是「替换」
+  flashToast('已载入：' + parts.join(' · ') + '（与已有内容合并）');
+}
+
+/** 顶部短暂提示。 */
+let _toastTimer = null;
+function flashToast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:44px;' +
+      'background:rgba(43,93,168,.95);color:#fff;padding:8px 16px;border-radius:6px;' +
+      'font-size:13px;z-index:90;pointer-events:none;transition:opacity .3s;';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}
+
+async function readFromHandle(handle) {
+  const file = await handle.getFile();
+  const text = await file.text();
+  if (!loadYaml(text)) return;
+
+  fileHandle = handle;
+  pendingHandle = null;
+  setIndicator(handle.name);
+  setRestoreButton(false);
+
+  await saveFileHandleToDb(handle);
+  await rememberDirOf(handle);
+}
+
+/**
+ * 解析配置文本，返回 { regions, warps }；解析失败返回 null。
+ *
+ * 自动识别内容：有 warps 段 → 传送点；其余二级分组（polygons/rects/任意名）→ 区域。
+ */
+function parseConfigText(text) {
+  let data;
+  try {
+    data = parseSimpleYaml(text);
+  } catch (e) {
+    console.warn('YAML 解析失败', e);
+    return null;
+  }
+
+  const regions = [];
+  const warps = [];
+
+  for (const groupKey of Object.keys(data)) {
+    const group = data[groupKey];
+    if (!group || typeof group !== 'object') continue;
+
+    if (groupKey === 'warps' || groupKey === 'waypoints') {
+      for (const key of Object.keys(group)) {
+        const w = group[key];
+        if (!w || typeof w !== 'object') continue;
+        warps.push({
+          key, name: str(w.name, key), world: str(w.world, 'world'),
+          x: num(w.x, 0), y: num(w.y, 64), z: num(w.z, 0),
+          iconKey: str(w.iconKey, '传送点'), descr: str(w.descr, ''),
+        });
+      }
+      continue;
+    }
+
+    for (const key of Object.keys(group)) {
+      const r = group[key];
+      if (!r || typeof r !== 'object') continue;
+      const shape = String(r.shape || (r.polygon ? 'polygon' : 'rectangle')).toLowerCase();
+      if (shape === 'polygon' || r.polygon) {
+        const poly = (r.polygon || []).map(v => ({ x: num(v.x, 0), z: num(v.z, 0) }));
+        if (poly.length < 3) continue;
+        regions.push({
+          shape: 'polygon', key, name: str(r.name, key), world: str(r.world, 'world'),
+          lineColor: str(r.lineColor, '#00FF00'), fillColor: str(r.fillColor, '#3300FF00'),
+          showLine: r.showLine !== false, fillEnabled: r.fillEnabled === true,
+          polygon: poly, description: str(r.description, ''),
+        });
+      } else {
+        regions.push({
+          shape: 'rectangle', key, name: str(r.name, key), world: str(r.world, 'world'),
+          minX: num(r.minX, 0), maxX: num(r.maxX, 0), minZ: num(r.minZ, 0), maxZ: num(r.maxZ, 0),
+          minY: num(r.minY, -64), maxY: num(r.maxY, 320),
+          type: str(r.type, 'normal'),
+          borderColor: str(r.borderColor, '#00FF00'), fillColor: str(r.fillColor, '#3300FF00'),
+          borderWidth: num(r.borderWidth, 2),
+          description: str(r.description, ''), fillEnabled: r.fillEnabled === true,
+        });
+      }
+    }
+  }
+
+  return { regions, warps };
+}
+
+/** 字符串取值（undefined/null 用默认）。 */
+function str(v, dft) { return v === undefined || v === null ? dft : String(v); }
+
+/** 数字取值（解析失败用默认）。 */
+function num(v, dft) { const n = parseFloat(v); return isFinite(n) ? n : dft; }
+
+/**
+ * 解析 YAML 并载入到编辑器（单文件入口）。
+ *
+ * 与 readManyHandles 同样的合并规则：**只替换文件里实际包含的那一类**，
+ * 另一类保留 —— 这样先开区域、再开传送点，两者可以同时显示。
+ */
+function loadYaml(text) {
+  const parsed = parseConfigText(text);
+  if (!parsed) {
+    alert('这个文件解析失败了。\n\n请确认它是编辑器导出的、或服务端 plugins/StarTrail 下的 regions.yml / warps.yml。');
+    return false;
+  }
+
+  const hasRegions = parsed.regions.length > 0;
+  const hasWarps = parsed.warps.length > 0;
+  if (!hasRegions && !hasWarps) {
+    alert('这个文件里没有可识别的区域或传送点。');
+    return false;
+  }
+
+  if (hasRegions) state.regions = parsed.regions;
+  if (hasWarps) state.warps = parsed.warps;
+  state.selected = null;
+  renderLists(); syncEditor();
+  document.getElementById('btn-fit').click();
+  return true;
+}
+
+/** 保存到当前绑定的文件（没有绑定则走「另存为」）。 */
+async function saveToCurrentFile(silent) {
+  if (!fileHandle) { await saveAs(); return false; }
+  try {
+    const ok = await ensureWritePermission(fileHandle);
+    if (!ok) { if (!silent) alert('没有写入权限，请重新打开一次文件。'); return false; }
+    const w = await fileHandle.createWritable();
+    await w.write(buildYaml());
+    await w.close();
+    if (!silent) flashSaved();
+    return true;
+  } catch (e) {
+    alert('保存失败：' + (e.message || e));
+    return false;
+  }
+}
+
+document.getElementById('btn-save-as').onclick = () => saveAs();
+
+async function saveAs() {
+  const text = buildYaml();
+  if (!FS_SUPPORTED) { download('regions.yml', text); return; }
+
+  try {
+    const startIn = await getLastDirHandle();
+    const opts = {
+      suggestedName: 'regions.yml',
+      types: [{ description: 'YAML 配置', accept: { 'text/yaml': ['.yml', '.yaml'] } }],
+    };
+    if (startIn) opts.startIn = startIn;
+    const handle = await window.showSaveFilePicker(opts);
+    const w = await handle.createWritable();
+    await w.write(text);
+    await w.close();
+
+    fileHandle = handle;
+    setIndicator(handle.name);
+    await saveFileHandleToDb(handle);
+    await rememberDirOf(handle);
+    flashSaved();
+  } catch (e) {
+    if (!e || e.name !== 'AbortError') alert('保存失败：' + (e.message || e));
+  }
+}
+
+function flashSaved() {
+  const el = document.getElementById('file-indicator');
+  const old = el.innerHTML;
+  el.innerHTML = '✅ 已保存';
+  setTimeout(() => { el.innerHTML = old; }, 1200);
+}
+
+async function ensureWritePermission(handle) {
+  const opts = { mode: 'readwrite' };
+  if ((await handle.queryPermission(opts)) === 'granted') return true;
+  return (await handle.requestPermission(opts)) === 'granted';
+}
+
+/* ---- IndexedDB：记住上次的文件与目录 ---- */
+function dbOpen() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') { reject(new Error('no indexedDB')); return; }
+    const req = indexedDB.open('startrail-region-editor', 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore('handles'); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('idb open failed'));
+  });
+}
+
+async function dbPut(key, value) {
+  try {
+    const db = await dbOpen();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('handles', 'readwrite');
+      const r = tx.objectStore('handles').put(value, key);
+      r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+    });
+    db.close();
+  } catch (e) { /* 不支持时静默降级 */ }
+}
+
+async function dbGet(key) {
+  try {
+    const db = await dbOpen();
+    const v = await new Promise((res, rej) => {
+      const tx = db.transaction('handles', 'readonly');
+      const r = tx.objectStore('handles').get(key);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    db.close();
+    return v || null;
+  } catch (e) { return null; }
+}
+
+function saveFileHandleToDb(handle) { return dbPut('regionFile', handle); }
+function loadFileHandleFromDb() { return dbGet('regionFile'); }
+
+/** 记住文件所在目录（用于下次打开对话框的默认位置）。 */
+/**
+ * 记住「上次打开的文件」，下次对话框直接从它所在目录打开。
+ *
+ * 直接用文件句柄当 startIn（Chrome 会用它的父目录）——
+ * 比 getParent() 可靠，getParent 在 Chromium 里只是部分支持。
+ */
+async function rememberDirOf(handle) {
+  if (handle) await dbPut('lastFileHandle', handle);
+}
+
+/** 取可用的 startIn：上次文件句柄（没权限就返回 null，否则 Chrome 会静默回退到文档目录）。 */
+async function getLastDirHandle() {
+  const h = await dbGet('lastFileHandle');
+  if (!h) return null;
+  try {
+    if (h.queryPermission && (await h.queryPermission({ mode: 'read' })) === 'granted') return h;
+  } catch (e) { /* 忽略 */ }
+  return null;
+}
+
+/**
+ * 页面打开时尝试恢复上次的文件。
+ * 浏览器安全规则：重新加载后句柄的权限是「未授予」，
+ * 必须用户在页面上点一下才能重新申请 —— 所以这里只把它挂到「重开上次文件」按钮上。
+ */
+async function tryRestoreLastFile() {
+  const handle = await loadFileHandleFromDb();
+  if (!handle) return;
+  try {
+    const perm = await handle.queryPermission({ mode: 'read' });
+    if (perm === 'granted') {
+      await readFromHandle(handle);   // 同一次会话内（刷新）可直接恢复
+      return;
+    }
+  } catch (e) { /* 句柄失效 */ }
+  pendingHandle = handle;
+  setRestoreButton(true);
+}
+
+document.getElementById('btn-restore').onclick = async () => {
+  const handle = pendingHandle || await loadFileHandleFromDb();
+  if (!handle) { setRestoreButton(false); return; }
+  try {
+    if ((await handle.queryPermission({ mode: 'read' })) !== 'granted') {
+      if ((await handle.requestPermission({ mode: 'read' })) !== 'granted') {
+        alert('没有获得读取权限，请用「📂 打开配置」重新选择文件。');
+        return;
+      }
+    }
+    await readFromHandle(handle);
+  } catch (e) {
+    alert('这个文件已经打不开了（可能被移动或删除）。请用「📂 打开配置」重新选择。');
+    setRestoreButton(false);
+  }
+};
+
+// ---------- 极简 YAML 解析 ----------
+// 只覆盖本编辑器导出/服务端使用的那套结构：
+//   组名:
+//     区域键:
+//       字段: 值
+//       polygon:
+//         - {x: 1, z: 2}
+// 值支持：字符串（可带引号）、数字、true/false、行内 [..]。
+function parseSimpleYaml(text) {
+  const root = {};
+  const stack = [{ indent: -1, obj: root }];
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+
+  for (const raw of lines) {
+    if (!raw.trim() || raw.trim().startsWith('#')) continue;
+    const indent = raw.match(/^ */)[0].length;
+    const line = raw.trim();
+
+    while (stack.length > 1 && indent <= stack[stack.length - 1].indent) stack.pop();
+    const cur = stack[stack.length - 1].obj;
+
+    // 列表项 - {x: .., z: ..}：挂到当前对象的 __list 上（首次出现时初始化）
+    if (line.startsWith('- ')) {
+      if (!Array.isArray(cur.__list)) cur.__list = [];
+      cur.__list.push(parseInlineMap(line.slice(2).trim()));
+      continue;
+    }
+
+    const idx = line.indexOf(':');
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim().replace(/^["']|["']$/g, '');
+    const rest = line.slice(idx + 1).trim();
+
+    if (rest === '') {
+      // 空值：可能是对象，也可能是列表，先占位
+      const child = {};
+      cur[key] = child;
+      stack.push({ indent, obj: child });
+    } else {
+      cur[key] = unquote(rest);
+    }
+  }
+
+  return normalizeYaml(root);
+}
+
+/** 解析 {x: 1, z: 2} 这种行内 map。 */
+function parseInlineMap(s) {
+  const out = {};
+  const body = s.replace(/^\{/, '').replace(/\}$/, '');
+  for (const part of body.split(',')) {
+    const i = part.indexOf(':');
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    out[k] = unquote(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function unquote(s) {
+  s = String(s).trim();
+  if (s.length >= 2 && ((s[0] === '"' && s[s.length - 1] === '"') ||
+                        (s[0] === "'" && s[s.length - 1] === "'"))) {
+    return s.slice(1, -1);
+  }
+  if (s === 'true') return true;
+  if (s === 'false') return false;
+  if (s !== '' && !isNaN(Number(s))) return Number(s);
+  return s;
+}
+
+/**
+ * 把原始解析结果整理成 {组名: {条目键: 条目}},
+ * 并把 polygon 下的子对象（含 __list 的）转成顶点数组。
+ */
+function normalizeYaml(root) {
+  const out = {};
+  for (const gk of Object.keys(root)) {
+    const g = root[gk];
+    if (!g || typeof g !== 'object') continue;
+    const grp = {};
+    for (const k of Object.keys(g)) {
+      const v = g[k];
+      if (!v || typeof v !== 'object') continue;
+      const item = {};
+      for (const f of Object.keys(v)) {
+        item[f] = v[f];
+      }
+      // polygon 解析后是 { __list: [{x,z},...] }，取出来转成干净的数组
+      const polyRaw = item.polygon;
+      if (polyRaw && polyRaw.__list && Array.isArray(polyRaw.__list)) {
+        item.polygon = polyRaw.__list.map(p => ({ x: p.x, z: p.z }));
+      } else if (polyRaw && Array.isArray(polyRaw)) {
+        item.polygon = polyRaw;
+      }
+      grp[k] = item;
+    }
+    out[gk] = grp;
+  }
+  return out;
+}
+// ---------- 把当前内容生成为 YAML 文本 ----------
+function buildYaml() {
+  const polyGroups = state.regions.filter(r => r.shape === 'polygon');
+  const rectGroups = state.regions.filter(r => r.shape !== 'polygon');
+
+  let yaml = '# 星轨 区域配置（由编辑器生成）\n';
+  if (polyGroups.length) {
+    yaml += '\npolygons:\n';
+    polyGroups.forEach(rg => {
+      yaml += `  ${rg.key || 'region'}:\n`;
+      yaml += `    shape: polygon\n`;
+      yaml += `    name: "${rg.name}"\n`;
+      yaml += `    world: "${rg.world}"\n`;
+      yaml += `    lineColor: "${rg.lineColor}"\n`;
+      yaml += `    fillColor: "${rg.fillColor}"\n`;
+      yaml += `    showLine: ${rg.showLine}\n`;
+      yaml += `    fillEnabled: ${rg.fillEnabled}\n`;
+      yaml += `    polygon:\n`;
+      rg.polygon.forEach(v => { yaml += `      - {x: ${v.x}, z: ${v.z}}\n`; });
+      if (rg.description) yaml += `    description: "${rg.description}"\n`;
+    });
+  }
+  if (rectGroups.length) {
+    yaml += '\nrects:\n';
+    rectGroups.forEach(rg => {
+      yaml += `  ${rg.key || 'region'}:\n`;
+      yaml += `    shape: rectangle\n`;
+      yaml += `    name: "${rg.name}"\n`;
+      yaml += `    world: "${rg.world}"\n`;
+      yaml += `    minX: ${rg.minX}\n    minZ: ${rg.minZ}\n`;
+      yaml += `    maxX: ${rg.maxX}\n    maxZ: ${rg.maxZ}\n`;
+      yaml += `    minY: ${rg.minY}\n    maxY: ${rg.maxY}\n`;
+      yaml += `    type: ${rg.type}\n`;
+      yaml += `    borderColor: "${rg.borderColor}"\n`;
+      yaml += `    fillColor: "${rg.fillColor}"\n`;
+      yaml += `    borderWidth: ${rg.borderWidth}\n`;
+      if (rg.description) yaml += `    description: "${rg.description}"\n`;
+    });
+  }
+  return yaml;
+}
+
+/** 生成 images.yml（底图绑定）。没导入底图时返回空串。 */
+function buildImagesYaml() {
+  const bg = state.bg;
+  if (!bg.img || !bg.name) return '';
+  let yaml = '# 星轨 地图图片绑定（由编辑器生成）\n';
+  yaml += '# fileName 是客户端 .minecraft/config/startrail/images/ 下的图片文件名\n\n';
+  yaml += 'images:\n';
+  yaml += '  ' + (bg.key || 'main_map') + ':\n';
+  yaml += '    fileName: "' + bg.name + '"\n';
+  yaml += '    world: "' + bg.world + '"\n';
+  yaml += '    minX: ' + round1(bg.minX) + '\n';
+  yaml += '    minZ: ' + round1(bg.minZ) + '\n';
+  yaml += '    maxX: ' + round1(bg.maxX) + '\n';
+  yaml += '    maxZ: ' + round1(bg.maxZ) + '\n';
+  return yaml;
+}
+
+function buildWarpYaml() {
+  let yaml = '# 星轨 传送点配置（由编辑器生成）\n\nwarps:\n';
+  state.warps.forEach(wp => {
+    yaml += `  ${wp.key || 'warp'}:\n`;
+    yaml += `    name: "${wp.name}"\n`;
+    yaml += `    world: "${wp.world}"\n`;
+    yaml += `    x: ${wp.x}\n    y: ${wp.y}\n    z: ${wp.z}\n`;
+    yaml += `    iconKey: "${wp.iconKey}"\n`;
+    if (wp.descr) yaml += `    descr: "${wp.descr}"\n`;
+  });
+  return yaml;
+}
+// ---------- 示例数据 ----------
+document.getElementById('btn-demo').onclick = () => {
+  state.regions = [
+    {
+      shape: 'polygon', key: 'spawn', name: '§d§l主城', world: 'world',
+      lineColor: '#00FF00', fillColor: '#3300FF00', showLine: true, fillEnabled: false,
+      description: '主城区域',
+      polygon: [
+        { x: -50, z: -50 }, { x: 0, z: -75 }, { x: 50, z: -50 }, { x: 75, z: 0 },
+        { x: 50, z: 50 }, { x: 0, z: 75 }, { x: -50, z: 50 }, { x: -75, z: 0 },
+      ],
+    },
+    {
+      shape: 'polygon', key: 'support', name: '§d§l后勤部', world: 'world',
+      lineColor: '#00FF00', fillColor: '#3300FF00', showLine: true, fillEnabled: false,
+      description: '图书馆的后勤处理中心',
+      polygon: [
+        { x: -123.5, z: 318 }, { x: -75.5, z: 318 },
+        { x: -75.5, z: 373.5 }, { x: -123.5, z: 373.5 },
+      ],
+    },
+    {
+      shape: 'rectangle', key: 'store', name: '市场', world: 'world',
+      minX: -220, maxX: -160, minZ: 100, maxZ: 170,
+      minY: -64, maxY: 320, type: 'safe',
+      borderColor: '#FF8800', fillColor: '#33FF8800', borderWidth: 2,
+      description: '市场区域', fillEnabled: true,
+    },
+  ];
+  state.warps = [
+    { key: 'spawn', name: '主城', world: 'world', x: 50, y: 64, z: 50, iconKey: '传送点', descr: '图书馆的基地' },
+    { key: 'support', name: '后勤部', world: 'world', x: -71.5, y: 53, z: 351.5, iconKey: '传送点', descr: '图书馆的后勤处理中心' },
+    { key: 'store-north', name: '市场北', world: 'world', x: -181, y: 53, z: 132, iconKey: '传送点', descr: '市场北' },
+    { key: 'store-south', name: '市场南', world: 'world', x: -181, y: 53, z: 165, iconKey: '传送点', descr: '市场南' },
+  ];
+  state.selected = null;
+  state.regionSourceName = '示例数据';
+  state.warpSourceName = '示例数据';
+  renderLists(); syncEditor();
+  document.getElementById('btn-fit').click();
+};
+
+// ---------- 工具 ----------
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function escAttr(s) {
+  return esc(s).replace(/"/g, '&quot;');
+}
+
+window.addEventListener('resize', resize);
+resize();
+renderLists();
+syncEditor();
+
+// 页面打开时尝试恢复上次编辑的文件：
+// 同一浏览器会话内（刷新）权限还在，会直接载入；
+// 若是重启浏览器后首次打开，浏览器要求用户点一下，此时显示「🔁 重开上次文件」。
+tryRestoreLastFile();
+
+// 恢复上次导入的地图底图：按记住的文件句柄重新加载（相当于记住路径）
+restoreImageFromHandle();
+
+// Ctrl+S 保存到当前文件
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveToCurrentFile(false);
+  }
+});
+</script>
+</body>
+</html>
