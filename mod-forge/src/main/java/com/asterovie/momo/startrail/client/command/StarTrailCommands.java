@@ -1,6 +1,7 @@
 package com.asterovie.momo.startrail.client.command;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.commands.Commands;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -49,6 +50,18 @@ public final class StarTrailCommands {
                                                                     DoubleArgumentType.getDouble(ctx, "maxX"),
                                                                     DoubleArgumentType.getDouble(ctx, "maxZ"),
                                                                     true)))))))))
+                                    .then(Commands.literal("rebind")
+                                            .then(Commands.argument("file", StringArgumentType.string())
+                                                .then(Commands.argument("minX", DoubleArgumentType.doubleArg())
+                                                    .then(Commands.argument("minZ", DoubleArgumentType.doubleArg())
+                                                        .then(Commands.argument("maxX", DoubleArgumentType.doubleArg())
+                                                            .then(Commands.argument("maxZ", DoubleArgumentType.doubleArg())
+                                                                .executes(ctx -> EncryptCommand.rebind(ctx.getSource(),
+                                                                    StringArgumentType.getString(ctx, "file"),
+                                                                    DoubleArgumentType.getDouble(ctx, "minX"),
+                                                                    DoubleArgumentType.getDouble(ctx, "minZ"),
+                                                                    DoubleArgumentType.getDouble(ctx, "maxX"),
+                                                                    DoubleArgumentType.getDouble(ctx, "maxZ")))))))))
                             .then(Commands.literal("nav")
                                     .then(Commands.literal("help")
                                             .executes(ctx -> NavCommand.help(ctx.getSource())))
