@@ -28,16 +28,24 @@ public final class StarTrailCommands {
                     Commands.literal(alias)
                             .then(Commands.literal("crypt")
                                     .executes(ctx -> EncryptCommand.encrypt(ctx.getSource(), false))
+                                    .then(Commands.argument("file", StringArgumentType.string())
+                                        .executes(ctx -> EncryptCommand.encrypt(ctx.getSource(), false, null,
+                                            StringArgumentType.getString(ctx, "file")))
+                                        .then(Commands.literal("delete")
+                                            .executes(ctx -> EncryptCommand.encrypt(ctx.getSource(), true, null,
+                                                StringArgumentType.getString(ctx, "file")))))
                                     .then(Commands.literal("delete")
-                                            .executes(ctx -> EncryptCommand.encrypt(ctx.getSource(), true)))
+                                        .executes(ctx -> EncryptCommand.encrypt(ctx.getSource(), true)))
                                     .then(Commands.literal("help")
-                                            .executes(ctx -> EncryptCommand.help(ctx.getSource())))
+                                        .executes(ctx -> EncryptCommand.help(ctx.getSource())))
                                     .then(Commands.literal("bound")
+                                        .then(Commands.argument("file", StringArgumentType.string())
                                             .then(Commands.argument("minX", DoubleArgumentType.doubleArg())
                                                 .then(Commands.argument("minZ", DoubleArgumentType.doubleArg())
                                                     .then(Commands.argument("maxX", DoubleArgumentType.doubleArg())
                                                         .then(Commands.argument("maxZ", DoubleArgumentType.doubleArg())
                                                             .executes(ctx -> EncryptCommand.encryptBound(ctx.getSource(),
+                                                                StringArgumentType.getString(ctx, "file"),
                                                                 DoubleArgumentType.getDouble(ctx, "minX"),
                                                                 DoubleArgumentType.getDouble(ctx, "minZ"),
                                                                 DoubleArgumentType.getDouble(ctx, "maxX"),
@@ -45,23 +53,24 @@ public final class StarTrailCommands {
                                                                 false))
                                                             .then(Commands.literal("delete")
                                                                 .executes(ctx -> EncryptCommand.encryptBound(ctx.getSource(),
-                                                                    DoubleArgumentType.getDouble(ctx, "minX"),
-                                                                    DoubleArgumentType.getDouble(ctx, "minZ"),
-                                                                    DoubleArgumentType.getDouble(ctx, "maxX"),
-                                                                    DoubleArgumentType.getDouble(ctx, "maxZ"),
-                                                                    true)))))))))
-                                    .then(Commands.literal("rebind")
-                                            .then(Commands.argument("file", StringArgumentType.string())
-                                                .then(Commands.argument("minX", DoubleArgumentType.doubleArg())
-                                                    .then(Commands.argument("minZ", DoubleArgumentType.doubleArg())
-                                                        .then(Commands.argument("maxX", DoubleArgumentType.doubleArg())
-                                                            .then(Commands.argument("maxZ", DoubleArgumentType.doubleArg())
-                                                                .executes(ctx -> EncryptCommand.rebind(ctx.getSource(),
                                                                     StringArgumentType.getString(ctx, "file"),
                                                                     DoubleArgumentType.getDouble(ctx, "minX"),
                                                                     DoubleArgumentType.getDouble(ctx, "minZ"),
                                                                     DoubleArgumentType.getDouble(ctx, "maxX"),
-                                                                    DoubleArgumentType.getDouble(ctx, "maxZ")))))))))
+                                                                    DoubleArgumentType.getDouble(ctx, "maxZ"),
+                                                                    true))))))))
+                                    .then(Commands.literal("rebind")
+                                        .then(Commands.argument("file", StringArgumentType.string())
+                                            .then(Commands.argument("minX", DoubleArgumentType.doubleArg())
+                                                .then(Commands.argument("minZ", DoubleArgumentType.doubleArg())
+                                                    .then(Commands.argument("maxX", DoubleArgumentType.doubleArg())
+                                                        .then(Commands.argument("maxZ", DoubleArgumentType.doubleArg())
+                                                            .executes(ctx -> EncryptCommand.rebind(ctx.getSource(),
+                                                                StringArgumentType.getString(ctx, "file"),
+                                                                DoubleArgumentType.getDouble(ctx, "minX"),
+                                                                DoubleArgumentType.getDouble(ctx, "minZ"),
+                                                                DoubleArgumentType.getDouble(ctx, "maxX"),
+                                                                DoubleArgumentType.getDouble(ctx, "maxZ")))))))))))
                             .then(Commands.literal("nav")
                                     .then(Commands.literal("help")
                                             .executes(ctx -> NavCommand.help(ctx.getSource())))

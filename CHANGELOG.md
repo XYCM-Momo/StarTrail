@@ -5,6 +5,31 @@
 
 ---
 
+## [模组 1.1.35] — 2026-12-01（**只换客户端，插件 1.0.10 不变**）
+
+**两条加密指令都改为必须指定文件名；`crypt` 也能指定单个文件。**
+
+* **问题**：1.1.34 的 `crypt bound` 会扫描 `map/legend/mm` 下**所有**图片一起加密，
+  没法指定某一张 —— 多个地图时会全部被打上同一组坐标。
+* **新用法**：
+
+  | 指令 | 作用 |
+  |---|---|
+  | `crypt` | 加密全部（保持原行为） |
+  | `crypt <文件名> [delete]` | **只加密指定的那一张** |
+  | `crypt bound <文件名> <minX> <minZ> <maxX> <maxZ> [delete]` | 加密指定图片 + 写入坐标 |
+  | `crypt rebind <文件名> <minX> <minZ> <maxX> <maxZ>` | 给已加密的 .startrail 补/改坐标 |
+
+  * 文件名**可省略扩展名**；`crypt bound` 找明文图（.png/.jpg），`rebind` 找加密文件（.startrail/.mmap）；
+  * 都只在 `map / legend / mm` 三个目录里查找；
+  * `crypt bound` 已**不再支持**省略文件名的旧写法。
+* **找不到文件时**会明确提示，并建议改用 `rebind`（若该图其实已加密）。
+* **验证**：`compileJava` 与 `build-mod.ps1` 均 `BUILD SUCCESSFUL`；
+  加密往返 **23 项**、真实文件 rebind **17 项**、跨端一致性 **10 项**全部 PASS。
+* **要不要换 jar**：只需客户端 `startrail-forge-1.1.35.jar` → `versions\时之旅者\mods\`（需重启游戏）。
+  服务端 `StarTrail-Plugin-1.0.10.jar` 不变。
+
+---
 ## [模组 1.1.34] — 2026-12-01（**只换客户端，插件 1.0.10 不变**）
 
 **新增 `/startrail crypt rebind`：给已加密的 .startrail 补写坐标，不需要明文 PNG。**

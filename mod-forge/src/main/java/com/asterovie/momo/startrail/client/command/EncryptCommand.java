@@ -37,8 +37,15 @@ public final class EncryptCommand {
     public static int encryptBound(CommandSourceStack source,
                                    double minX, double minZ, double maxX, double maxZ,
                                    boolean deleteOriginal) {
+        return encryptBound(source, null, minX, minZ, maxX, maxZ, deleteOriginal);
+    }
+
+    /** 带文件名的版本：只加密指定的那一张图。 */
+    public static int encryptBound(CommandSourceStack source, String fileName,
+                                   double minX, double minZ, double maxX, double maxZ,
+                                   boolean deleteOriginal) {
         ImageBoundMeta meta = new ImageBoundMeta(minX, minZ, maxX, maxZ, "world", "");
-        return encrypt(source, deleteOriginal, meta);
+        return encrypt(source, deleteOriginal, meta, fileName);
     }
 
     /**
@@ -47,6 +54,17 @@ public final class EncryptCommand {
      * @param bound 坐标绑定信息（null 或空 = 不写，保持旧格式）
      */
     public static int encrypt(CommandSourceStack source, boolean deleteOriginal, ImageBoundMeta bound) {
+        return encrypt(source, deleteOriginal, bound, null);
+    }
+
+    /**
+     * 加密图片。
+     *
+     * @param fileName 指定要加密的文件名（可省略扩展名）。
+     *                 **为 null 时扫描 map/legend/mm 下所有图片**；
+     *                 指定后只处理这一个文件。
+     */
+    public static int encrypt(CommandSourceStack source, boolean deleteOriginal, ImageBoundMeta bound, String fileName) {
         File root = getModDir();
         if (root == null) {
             feedback(source, Component.literal("§c无法定位 startrail 配置目录"));
@@ -61,6 +79,39 @@ public final class EncryptCommand {
             File dir = new File(root, sub);
             if (!dir.isDirectory()) {
                 continue;
+            }
+
+            // 指定了文件名：只在这个文件上动手，不扫描整个目录
+            if (fileName != null && !fileName.isEmpty()) {
+                File only = findPlainImage(dir, fileName);
+                if (only == null) {
+                    continue;
+                }
+
+                anyProcessed = true;
+                try {
+                    byte[] raw = Files.readAllBytes(only.toPath());
+                    byte[] enc = ImageCrypto.encrypt(raw, only.getName(), bound);
+                    String base = only.getName();
+                    int dot = base.lastIndexOf('.');
+                    if (dot > 0) {
+                        base = base.substring(0, dot);
+                    }
+
+                    File out = new File(dir, base + ".startrail");
+                    Files.write(out.toPath(), enc);
+                    if (deleteOriginal) {
+                        Files.deleteIfExists(only.toPath());
+                    }
+
+                    totalOk++;
+                    feedback(source, Component.literal("§a  " + sub + "/" + only.getName() + " → " + out.getName()));
+                } catch (Exception e) {
+                    totalFail++;
+                    feedback(source, Component.literal("§c  " + sub + "/" + only.getName() + " 失败：" + e.getMessage()));
+                    StarTrailMod.LOGGER.error("加密失败: {}/{}", new Object[]{sub, only.getName(), e});
+                }
+                break;   // 只在找到的那个目录里处理
             }
 
             File[] images = dir.listFiles((d, name) -> {
@@ -111,8 +162,14 @@ public final class EncryptCommand {
         }
 
         if (!anyProcessed) {
-            feedback(source, Component.literal("§e没有找到任何 PNG/JPG 图片。"));
-            feedback(source, Component.literal("§7扫描目录: " + root.getAbsolutePath() + "/{map,legend,mm}"));
+            if (fileName != null && !fileName.isEmpty()) {
+                feedback(source, Component.literal("§c找不到明文图片：§f" + fileName));
+                feedback(source, Component.literal("§7只查找已存在明文的 .png / .jpg / .jpeg"));
+                feedback(source, Component.literal("§7若文件已加密成 .startrail，请用 §f/startrail crypt rebind " + fileName + " ..."));
+            } else {
+                feedback(source, Component.literal("§e没有找到任何 PNG/JPG 图片。"));
+                feedback(source, Component.literal("§7扫描目录: " + root.getAbsolutePath() + "/{map,legend,mm}"));
+            }
             return 1;
         }
 
@@ -201,6 +258,24 @@ public final class EncryptCommand {
         }
     }
 
+    /** 在某个目录里按文件名（可省略扩展名）找**明文**图片。 */
+    private static File findPlainImage(File dir, String fileName) {
+        String name = fileName.trim();
+        String lower = name.toLowerCase();
+        boolean hasImgExt = lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg");
+        String[] candidates = hasImgExt
+                ? new String[]{name}
+                : new String[]{name + ".png", name + ".jpg", name + ".jpeg"};
+
+        for (String c : candidates) {
+            File f = new File(dir, c);
+            if (f.isFile()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
     /** 在 map / legend / mm 里按文件名（可省略扩展名）找加密文件。 */
     private static File findEncryptedFile(File root, String fileName) {
         if (fileName == null || fileName.isEmpty()) {
@@ -231,14 +306,16 @@ public final class EncryptCommand {
 
     public static int help(CommandSourceStack source) {
         feedback(source, Component.literal("§6[StarTrail] 图片加密指令帮助"));
-        feedback(source, Component.literal("§7/startrail crypt          §f加密 map/legend/mm 目录所有图片为 .startrail（保留明文）"));
-        feedback(source, Component.literal("§7/startrail crypt delete   §f加密并删除明文（推荐）"));
-        feedback(source, Component.literal("§7/startrail crypt bound <minX> <minZ> <maxX> <maxZ> [delete]"));
-        feedback(source, Component.literal("§8    ↑ 加密 map/legend/mm 里所有明文图片，并把同一坐标写进去"));
+        feedback(source, Component.literal("§7/startrail crypt                  §f加密 map/legend/mm 下所有图片（保留明文）"));
+        feedback(source, Component.literal("§7/startrail crypt delete           §f加密全部并删除明文"));
+        feedback(source, Component.literal("§7/startrail crypt <文件名> [delete] §f只加密指定的那一张图"));
+        feedback(source, Component.literal("§6-- 带坐标（坐标会加密进文件，编辑器可直接读出）--"));
+        feedback(source, Component.literal("§7/startrail crypt bound <文件名> <minX> <minZ> <maxX> <maxZ> [delete]"));
+        feedback(source, Component.literal("§8    ↑ 加密指定的明文图片，并把坐标写进去"));
         feedback(source, Component.literal("§7/startrail crypt rebind <文件名> <minX> <minZ> <maxX> <maxZ>"));
-        feedback(source, Component.literal("§8    ↑ 给已加密的 .startrail 补写/更新坐标（不需要明文 PNG，推荐）"));
-        feedback(source, Component.literal("§8      例：/startrail crypt rebind main -429 -231 431 1315"));
-        feedback(source, Component.literal("§7/startrail crypt help     §f显示本帮助"));
+        feedback(source, Component.literal("§8    ↑ 给已加密的 .startrail 补写/更新坐标（不需要明文 PNG）"));
+        feedback(source, Component.literal("§8    例：/startrail crypt rebind main -429 -231 431 1315"));
+        feedback(source, Component.literal("§7文件名可省略扩展名；坐标: (minX,minZ)=左上西北  (maxX,maxZ)=右下东南"));
         feedback(source, Component.literal("§7扫描目录: .minecraft/startrail/{map,legend,mm}/"));
         return 0;
     }

@@ -18,7 +18,7 @@ StarTrail/
 │
 ├─ dist/                      ★ 成品区：要拿到游戏里用的 jar 都从这里取
 │  ├─ client-mod/
-│  │  ├─ startrail-forge-1.1.34.jar     Forge 客户端模组（MC 1.20.1 / Forge 47.x）★ 当前在用
+│  │  ├─ startrail-forge-1.1.35.jar     Forge 客户端模组（MC 1.20.1 / Forge 47.x）★ 当前在用
 │  │  └─ mmap-fabric-1.9.5.jar         Fabric 客户端模组（上游原版，未改动、不参与改名）
 │  ├─ server-plugin/
 │  │  └─ StarTrail-Plugin-1.0.10.jar    服务端 Paper 插件
