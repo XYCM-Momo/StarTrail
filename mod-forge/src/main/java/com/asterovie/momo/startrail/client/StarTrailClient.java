@@ -130,6 +130,8 @@ public class StarTrailClient {
                 this.minimapManager.toggleMinimap();
             }
         }
+        // 登录后等 Forge 重建完命令树，再把 /startrail crypt 挂回去
+        StarTrailCommands.onClientTick();
         if (this.navigationManager != null) {
             this.navigationManager.tick();
         }

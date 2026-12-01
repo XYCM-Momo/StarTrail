@@ -5,6 +5,62 @@
 
 ---
 
+## [插件 1.0.11 / 模组 1.1.47] — 2026-12-01（**两端都要换 jar**）
+
+**修复 `/startrail crypt` 的三个问题：命令执行不到、补全缺失。**
+
+> 这一条合并了 1.1.36 → 1.1.47 共 12 个中间版本的调试结果，
+> 中间版本都是过程产物，只有 1.1.47 是要交付的。
+
+### 问题 1：`crypt rebind` 执行不到，报「错误的命令参数」
+
+服务端插件也注册了 `/startrail`。Forge 合并两边命令树时
+（`ClientCommandHandler#mergeServerCommands`），**服务端的 `startrail` 节点覆盖客户端的**，
+客户端注册的 `crypt bound` / `crypt rebind` 变成空壳或直接消失，命令被转发到服务端报错。
+
+**修法**：登录后延迟约 2 秒（等 Forge 重建完树），把完整的 `crypt` 子树重新合并回去。
+
+### 问题 2：合并过程踩的三个坑
+
+* **`CommandNode.addChild` 只合并一层** —— 同名节点存在时只把 command 塞过去，
+  **不递归复制子节点**。`rebind` 节点挂上了，但它下面的
+  `file/minX/minZ/maxX/maxZ` 全丢，命令仍解析不到。→ 自己写递归 `mergeNode()`。
+* **合并目标写错** —— 一度写成 `mergeNode(startrail, crypt)`，
+  导致 `crypt` 的子节点全跑到 `startrail` 底下。→ 目标必须是 `startrail` 下的 **crypt 节点**。
+* **`mergeServerCommands` 会重置执行树** —— 它内部执行
+  `commands = new CommandDispatcher<>()`，把刚修好的树整个冲掉。
+  → 顺序固定为 **先重建补全树 → 再修执行树**。
+
+### 问题 3：Tab / 空格补全里没有 `bound` / `rebind`
+
+两个独立原因，都要修：
+
+* **服务端不返回候选**（插件 1.0.11 新增）：Minecraft 的补全请求是**发给服务端计算**的，
+  `/startrail` 归插件所有，服务端 `onTabComplete` 里原先没有 `crypt` 分支。
+  → `crypt` 现在返回 `delete/help/bound/rebind`；
+  `crypt bound|rebind <TAB>` 返回 `images.yml` 里登记的图片名。
+* **客户端本地补全树缺节点**（模组 1.1.47 新增）：打空格自动弹出的候选来自客户端本地树
+  （`ClientPacketListener#getCommands`），那里面 `crypt` 下没有 `rebind`。
+  → 注入 **Brigadier 原生 `LiteralCommandNode`**。
+  （曾自造 `CommandNode` 子类，因 `listSuggestions` 返回空而把整层补全搞崩。）
+
+### 验证
+
+* ✅ 模组与插件均 `BUILD SUCCESSFUL`；服务端日志确认 `Enabling StarTrail v1.0.11`，**无 ERROR**
+* ✅ Brigadier 独立验证：`[startrail crypt ]` → `bound delete file help rebind`；
+  `[startrail ]` → `crypt nav`（未破坏其它补全）；`[startrail crypt r]` → `rebind`
+* ✅ **游戏内实测通过**（使用者确认补全正常、`rebind` 执行成功）
+* ✅ 坐标成功写入：`main.startrail` 780,575 → 780,619 字节，版本号 2
+* ✅ `tools\verify-dist.ps1 -Check` 全绿
+
+### 教训
+
+这个 bug 改了 12 个版本才好，根因都是同一个：**编译通过就以为对了**。
+深层嵌套的 `.then(...)` 括号配平只说明语法合法，**不说明命令树形状正确**。
+之后凡涉及命令树，一律用 Brigadier 实际 build 出来打印结构 + 走完整链路验证。
+
+---
+
 ## [模组 1.1.35] — 2026-12-01（**只换客户端，插件 1.0.10 不变**）
 
 **两条加密指令都改为必须指定文件名；`crypt` 也能指定单个文件。**

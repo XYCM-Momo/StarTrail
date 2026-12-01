@@ -10,7 +10,9 @@ import com.asterovie.momo.startrail.server.waypoint.WaypointManager;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -68,6 +70,9 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
             case "waypoint":
                return this.handleWaypoint(sender, args);
             case "crypt":
+               // 图片加密是**客户端本地指令**（/startrail crypt ...）。
+               // 客户端装了模组时，Forge 会在本地执行、根本不会发到服务端；
+               // 走到这里说明没装模组，此时才提示。
                sender.sendMessage(
                   ChatColor.AQUA
                      + "[StarTrail] "
@@ -76,6 +81,9 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
                );
                sender.sendMessage(ChatColor.YELLOW + "  /startrail crypt" + ChatColor.GRAY + " - \u52a0\u5bc6\u56fe\u7247\uff08\u4fdd\u7559\u660e\u6587\uff09");
                sender.sendMessage(ChatColor.YELLOW + "  /startrail crypt delete" + ChatColor.GRAY + " - \u52a0\u5bc6\u5e76\u5220\u9664\u660e\u6587");
+               sender.sendMessage(ChatColor.YELLOW + "  /startrail crypt <\u6587\u4ef6\u540d> [delete]" + ChatColor.GRAY + " - \u53ea\u52a0\u5bc6\u6307\u5b9a\u56fe\u7247");
+               sender.sendMessage(ChatColor.YELLOW + "  /startrail crypt bound <\u6587\u4ef6\u540d> <minX> <minZ> <maxX> <maxZ> [delete]" + ChatColor.GRAY + " - \u52a0\u5bc6\u5e76\u5199\u5165\u5750\u6807");
+               sender.sendMessage(ChatColor.YELLOW + "  /startrail crypt rebind <\u6587\u4ef6\u540d> <minX> <minZ> <maxX> <maxZ>" + ChatColor.GRAY + " - \u7ed9\u5df2\u52a0\u5bc6\u6587\u4ef6\u8865\u5750\u6807");
                return true;
             case "help":
                this.sendHelp(sender);
@@ -885,6 +893,32 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
       sender.sendMessage(this.msg("help-help"));
    }
 
+   /**
+    * 列出 images.yml 里登记过的图片名（去掉扩展名），供 /startrail crypt bound|rebind 补全。
+    *
+    * <p>服务端看不到客户端 {@code .minecraft/startrail/map/} 下的实际文件，
+    * 只能用已登记的绑定名做候选。
+    */
+   private List<String> collectImageNames() {
+      Set<String> names = new LinkedHashSet<>();
+      try {
+         for (MapImage img : this.plugin.getMapImageManager().getAllImages()) {
+            String id = img.getId();
+            if (id != null && !id.isEmpty()) {
+               names.add(id);
+            }
+            String fileName = img.getFileName();
+            if (fileName != null && !fileName.isEmpty()) {
+               int dot = fileName.lastIndexOf('.');
+               names.add(dot > 0 ? fileName.substring(0, dot) : fileName);
+            }
+         }
+      } catch (Throwable ignored) {
+         // 拿不到就返回空候选，不影响其它补全
+      }
+      return new ArrayList<>(names);
+   }
+
    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
       List<String> completions = new ArrayList<>();
       if (args.length == 1) {
@@ -908,6 +942,17 @@ public class StarTrailCommand implements CommandExecutor, TabCompleter {
             completions.addAll(Arrays.asList("tp"));
          } else if (subCommand.equals("waypoint")) {
             completions.addAll(Arrays.asList("add", "remove", "list", "link", "unlink", "help"));
+         } else if (subCommand.equals("crypt")) {
+            // 图片加密是**客户端**指令，但 Minecraft 的补全请求是发给服务端计算的，
+            // 客户端本地注入的节点不会出现在候选里（Forge 的补全树只是本地解析用）。
+            // 所以这里由服务端把客户端的子命令名列出来，玩家 Tab 时才看得到。
+            completions.addAll(Arrays.asList("delete", "help", "bound", "rebind"));
+         }
+      } else if (args.length == 3 && args[0].equalsIgnoreCase("crypt")) {
+         // /startrail crypt bound|rebind <文件名> —— 补全地图图片文件名
+         String sub = args[1].toLowerCase();
+         if (sub.equals("bound") || sub.equals("rebind")) {
+            completions.addAll(this.collectImageNames());
          }
       } else if (args.length == 3 && args[0].equalsIgnoreCase("nav")) {
          // /startrail nav stop <玩家> —— 第三个参数补全在线玩家
